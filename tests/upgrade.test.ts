@@ -1,3 +1,5 @@
+import { recommendation, records, trainingStats, monthsBefore } from '../src/insights'
+import { readLabel } from '../src/readLabel'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateKeyPair, SignJWT, exportJWK } from 'jose'
@@ -573,4 +575,115 @@ test('Прогресс содержит только три последние �
     rows.map((x) => x.marks[0].weight),
     [45, 40, 35],
   )
+})
+
+test('Разминка и дроп-сеты, чередование суперсета, усилие и рабочие рекорды', async () => {
+  const { profile, change, tg, state } = fixture()
+  await profile(31)
+  let rev = 0
+  const send = async (command: Command) =>
+    assert.equal((await change(tg(31), rev++, command)).status, 200)
+  for (const weight of [40, 45, 45]) {
+    const session = uid()
+    await send({ type: 'start', day: 'A', session })
+    await send({ type: 'superset', session, index: 0, partner: 1 })
+    await send({ type: 'superset', session, index: 0, partner: 1 })
+    await send({ type: 'section', session, index: 0, set: 0, section: 'warmup' })
+    await send({ type: 'section', session, index: 0, set: 2, section: 'drop' })
+    const perform = async (index: number, set: number, kg: number) =>
+      send({
+        type: 'mark',
+        session,
+        index,
+        set,
+        mark: { done: true, value: 12, weight: kg, rpe: 8, rir: 2 },
+      })
+    const current = async () => (await state(tg(31))).state.session!
+    await perform(0, 0, 20)
+    assert.ok((await current()).restStarted)
+    await perform(0, 1, weight)
+    assert.ok(!(await current()).restStarted)
+    await perform(0, 2, 30)
+    assert.ok(!(await current()).restStarted)
+    await perform(1, 0, 15)
+    assert.ok((await current()).restStarted)
+    await send({ type: 'finish', session, discard: false })
+  }
+  const s = await state(tg(31)),
+    list = s.history
+  const { exercise, plan } = list[0].items[0]
+  const p = { ...plan, min: 10, max: 12, count: 1 }
+  const suggest = () => recommendation(list, p, exercise.equipment, 1.25)
+  assert.equal(hintFor(s, p).weight, 45)
+  assert.equal(trainingStats([list[0]]).volume, (20 + 45 + 30 + 15) * 12)
+  assert.equal(records(list).find((r) => r.name === exercise.name)?.previous, 40)
+  assert.deepEqual(suggest(), { weight: 45, target: 12, next: 46.25 })
+  assert.equal(recommendation(list.slice(1), p, exercise.equipment, 1), undefined)
+  for (const attrs of [{ rir: 0 }, { rpe: 9 }, { techniqueIssue: true }, { value: 11 }]) {
+    const orig = list[0].items[0].marks[1]
+    list[0].items[0].marks[1] = { ...orig, ...attrs }
+    assert.equal(suggest(), undefined)
+    list[0].items[0].marks[1] = orig
+  }
+  assert.equal(monthsBefore('2024-03-31', 1), '2024-02-29')
+})
+test('Приватные цели, избранное, замеры, предпочтения и запрет будущего дня', async () => {
+  const { profile, change, tg, state } = fixture()
+  const day = localDay(Date.now(), (await profile(32)).state.zone)
+  await profile(33)
+  let rev = 0
+  const send = async (command: Command) =>
+    assert.equal((await change(tg(32), rev++, command)).status, 200)
+  await send({ type: 'goals', goals: { kcal: 2000, p: 120 } })
+  await send({ type: 'favourite', id: 'rice', on: true })
+  await send({ type: 'favourite', id: 'rice', on: true })
+  await send({ type: 'measurement', entry: { kg: 70, waist: 80, day } })
+  await send({ type: 'preference', pref: { ex: 'chest_row', seconds: 70, note: 'Моя заметка' } })
+  const s = (await state(tg(32))).state
+  assert.equal(s.kg, 70)
+  assert.deepEqual(s.favourites, ['rice'])
+  assert.equal(s.goals?.p, 120)
+  assert.equal(s.exercisePrefs?.[0].note, 'Моя заметка')
+  const other = (await state(tg(33))).state
+  for (const value of [other.measurements, other.favourites, other.exercisePrefs, other.goals])
+    assert.equal(value, undefined)
+  assert.equal(
+    (await change(tg(32), rev, { type: 'measurement', entry: { kg: 71, day: '2099-12-01' } })).status,
+    422,
+  )
+  await send({ type: 'unmeasure', day })
+  assert.equal((await state(tg(32))).state.measurements?.length, 0)
+})
+test('Приватная подготовка Stories, срок ссылки, отдельные лимиты, без кеша', async () => {
+  const { profile, call, tg } = fixture()
+  await profile(34)
+  await profile(35)
+  const jpeg = btoa('\xff\xd8\xfftest\xff\xd9')
+  assert.equal((await call('story', {}, { jpeg })).status, 401)
+  assert.equal((await call('story', tg(34), { jpeg: 'abcd' })).status, 400)
+  const post = async (id: number) => call('story', tg(id), { jpeg })
+  const { path } = (await (await post(34)).json()) as { path: string }
+  const r = await call(path.slice(5))
+  assert.equal(r.status, 200)
+  assert.match(r.headers.get('Cache-Control')!, /no-store/)
+  assert.equal(Buffer.from(await r.arrayBuffer()).toString('base64'), jpeg)
+  for (let i = 1; i < 5; i++) assert.equal((await post(34)).status, 200)
+  assert.equal((await post(34)).status, 429)
+  assert.equal((await post(35)).status, 200)
+  const original = Date.now
+  try {
+    Date.now = () => original() + 601000
+    assert.equal((await call(path.slice(5))).status, 404)
+  } finally {
+    Date.now = original
+  }
+})
+test('Этикетки на двух языках, десятичные дроби и неизвестные значения', () => {
+  assert.deepEqual(readLabel('На 100 мл\nБелки 3,5 г Жиры 2 г Углеводы 7 г 200 кДж / 48 ккал'), {
+    values: { p: 3.5, f: 2, c: 7, kcal: 48 },
+    ml: true,
+    basis: true,
+  })
+  assert.deepEqual(readLabel('per 100 g Protein 12.5 g fat 8g 123 kJ').values, { p: 12.5, f: 8 })
+  assert.deepEqual(readLabel('Углеводы / г').values, {})
 })

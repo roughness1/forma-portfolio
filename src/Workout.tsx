@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useArchive, Preferences, RecordBanner, Effort, Coaching } from './TrainingExtras'
+import { chainNext, setLabels, type SectionKind } from './model'
 import {
   Check,
   Play,
@@ -61,6 +63,7 @@ import {
 import { Picker } from './Programs'
 import { feedback } from './motion'
 import { available, complete, nextSet, Progress, WorkoutDock } from './WorkoutTools'
+import { Story } from './Story'
 import { BodyMap } from './BodyMap'
 function modeNames(e: Exercise) {
   const legs = e.primary.some((m) =>
@@ -124,6 +127,7 @@ function SetRow({
   )
   return (
     <div className="workSet" role="group" aria-label={'Подход ' + n}>
+      {m.section && <small className="setKind">{setLabels[m.section]}</small>}
       {paired && !inactive && (
         <div className="setTools">
           <div className="setModes">
@@ -227,6 +231,9 @@ function SetRow({
   )
 }
 function ResultForm({
+  section,
+  initialWeight,
+  canDrop,
   m,
   quick,
   hint,
@@ -236,18 +243,40 @@ function ResultForm({
   close,
 }: {
   m: Mark
+  initialWeight?: number
+  section: SectionKind
+  canDrop: boolean
   quick?: boolean
   hint: Partial<Mark>
   side?: Side
   p: Plan
-  save: (v: Mark) => void
+  save: (v: Mark, section?: SectionKind) => void
   close: () => void
 }) {
-  const [weight, w] = useState(String(m.weight ?? (quick ? hint.weight : '') ?? '')),
+  const [kind, pick] = useState(section)
+  const [effort, rate] = useState<Partial<Mark>>({
+    rpe: m.rpe,
+    rir: m.rir,
+    techniqueIssue: m.techniqueIssue,
+  })
+  const [weight, w] = useState(String(initialWeight ?? m.weight ?? (quick ? hint.weight : '') ?? '')),
     [value, v] = useState(String(m.value ?? (quick ? hint.value : '') ?? ''))
   return (
     <Sheet title={side ? sideNames[side] + ' сторона' : 'Результат подхода'} close={close}>
       <div className="stack">
+        <div className="metricSwitch kindTabs">
+          {(Object.keys(setLabels) as SectionKind[]).map((k) => (
+            <button
+              key={k}
+              disabled={k === 'drop' && !canDrop}
+              aria-pressed={kind === k}
+              onClick={() => pick(k)}
+            >
+              {setLabels[k]}
+            </button>
+          ))}
+        </div>
+        {kind === 'drop' && <small>Снижайте вес без отдыха после предыдущего подхода.</small>}
         <small>План · {target(p)}. Оба поля необязательны.</small>
         {(hint.weight != null || hint.value != null) && (
           <button
@@ -279,14 +308,19 @@ function ResultForm({
             />
           </label>
         </div>
+        <Effort value={effort} change={rate} />
         <button
           className="primary"
           onClick={() =>
-            save({
-              done: true,
-              weight: weight ? Number(weight.replace(',', '.')) : undefined,
-              value: value ? Number(value) : undefined,
-            })
+            save(
+              {
+                ...effort,
+                done: true,
+                weight: weight ? Number(weight.replace(',', '.')) : undefined,
+                value: value ? Number(value) : undefined,
+              },
+              kind,
+            )
           }
         >
           <Check />
@@ -305,9 +339,10 @@ export function Workout({ go }: { go: Go }) {
   const { data } = useDiary(),
     s = data.state.session!
   const [menu, open] = useState<number>(),
-    [editing, edit] = useState<[number, number, Side?, boolean?]>(),
+    [editing, edit] = useState<[number, number, Side?, boolean?, number?]>(),
     [picker, pick] = useState<number>(),
     [finish, ask] = useState(false)
+  const archive = useArchive()
   const [focus, toggle] = useState(true)
   const [manual, choose] = useState<number>()
   const exercises = s.items.filter(available)
@@ -337,11 +372,47 @@ export function Workout({ go }: { go: Go }) {
     part = partialCount(s),
     hasWork = count > 0 || part > 0
   const current = menu === undefined ? undefined : s.items[menu]
-  function mark(index: number, set: number, mark: Mark, side?: Side) {
-    if (send({ type: 'mark', session, index, set, mark, side })) {
+  function mark(index: number, set: number, mark: Mark, side?: Side, section?: SectionKind) {
+    const action = { type: 'mark' as const, session, index, set, mark, side }
+    if (send(action)) {
       const item = s.items[index],
         result = item.marks[set]
-      if (
+      const finished =
+        mark.done && !result.done && (!side || sideMark(result, side === 'left' ? 'right' : 'left').done)
+      const chained = finished
+        ? chainNext(
+            {
+              ...s,
+              items: s.items.map((it, k) =>
+                k === index
+                  ? {
+                      ...it,
+                      marks: it.marks.map((m, j) =>
+                        j === set
+                          ? {
+                              ...m,
+                              section: section === 'work' ? undefined : (section ?? m.section),
+                              done: true,
+                            }
+                          : m,
+                      ),
+                    }
+                  : it,
+              ),
+            },
+            index,
+            set,
+          )
+        : undefined
+      const partner =
+        finished && item.superset && (section ?? result.section) !== 'warmup'
+          ? s.items.findIndex(
+              (it, k) => k !== index && it.superset === item.superset && available(it) && !complete(it),
+            )
+          : -1
+      if (focus && chained != null) select(chained)
+      else if (focus && partner >= 0) select(partner)
+      else if (
         focus &&
         mark.done &&
         !result.done &&
@@ -410,6 +481,7 @@ export function Workout({ go }: { go: Go }) {
           )}
         </button>
       </div>
+      {archive.ready && hasWork && <RecordBanner workout={s} history={data.history} />}
       {s.items.map(
         ({ exercise: e, plan: p, marks, skipped, retired, switchedFrom, sourceIndex }, index) => {
           const item = s.items[index]
@@ -465,6 +537,26 @@ export function Workout({ go }: { go: Go }) {
                   </button>
                 )}
               </div>
+              {item.superset && (
+                <small className="setKind">
+                  Суперсет ·{' '}
+                  {s.items.find((it) => it !== item && it.superset === item.superset)?.exercise.name}
+                </small>
+              )}
+              {data.state.exercisePrefs?.find((x) => x.ex === e.id)?.note && (
+                <p className="exerciseMemo">
+                  {data.state.exercisePrefs.find((x) => x.ex === e.id)?.note}
+                </p>
+              )}
+              {focus && next && archive.ready && (
+                <Coaching
+                  item={item}
+                  key={next.plan.ex + next.plan.kind}
+                  plan={next.plan}
+                  history={data.history}
+                  tryWeight={(kg) => edit([index, next.set, next.side, true, kg])}
+                />
+              )}
               {focus &&
                 next &&
                 (() => {
@@ -490,6 +582,7 @@ export function Workout({ go }: { go: Go }) {
               {focus && !next && unfinished >= 0 && (
                 <button onClick={() => select(unfinished)}>К следующему упражнению</button>
               )}
+
               {p.note && <span>{p.note}</span>}
               {last.map((i) => (
                 <small key={i.plan.kind}>
@@ -568,11 +661,20 @@ export function Workout({ go }: { go: Go }) {
         <Flag />
         Завершить тренировку
       </button>
-      <WorkoutDock session={s} next={next} focus={focus} record={quickEntry} more={unfinished >= 0} />
+      {archive.status}
+      <WorkoutDock
+        activeEx={next?.plan.ex}
+        session={s}
+        next={next}
+        focus={focus}
+        record={quickEntry}
+        more={unfinished >= 0}
+      />
       {menu !== undefined && current && (
         <Sheet title="Упражнение" close={() => open(undefined)}>
           <div className="stack">
             <Info e={current.exercise} plan={{ ...current.plan, count: current.marks.length }} />
+            {!current.skipped && <Preferences session={s} index={menu} close={() => open(undefined)} />}
             {!current.skipped && current.plan.kind === 'reps' && get(current.plan.ex)?.unilateral && (
               <>
                 <button
@@ -646,11 +748,22 @@ export function Workout({ go }: { go: Go }) {
         <ResultForm
           close={() => edit(undefined)}
           quick={editing[3]}
+          initialWeight={editing[4]}
+          section={editingMark.section ?? 'work'}
+          canDrop={editing[1] > 0}
           hint={hintFor(data, editingPlan, editing[2], setExercise(editingItem, editingMark).equipment)}
           p={{ ...editingPlan, count: 1 }}
           side={editing[2]}
           m={editing[2] ? sideMark(editingMark, editing[2]) : editingMark}
-          save={(m) => mark(editing[0], editing[1], m, editing[2])}
+          save={(m, kind) => {
+            if (
+              kind &&
+              kind !== (editingMark.section ?? 'work') &&
+              !send({ type: 'section', session, index: editing[0], set: editing[1], section: kind })
+            )
+              return
+            mark(editing[0], editing[1], m, editing[2], kind)
+          }}
         />
       )}
       {finish && (
@@ -773,6 +886,7 @@ export function Timeline({ go }: { go: Go }) {
 export function Summary({ go, id, finished }: { go: Go; id: string; finished?: boolean }) {
   const { data } = useDiary(),
     h = data.history.find((h) => h.id === id)
+  const archive = useArchive()
   if (!h)
     return (
       <div className="narrow stack">
@@ -814,6 +928,10 @@ export function Summary({ go, id, finished }: { go: Go; id: string; finished?: b
           <button onClick={() => go('profile')}>Указать вес для будущих тренировок</button>
         )}
       </div>
+      {archive.ready && (
+        <RecordBanner workout={h} history={data.history.slice(data.history.indexOf(h) + 1)} />
+      )}
+      <Story list={[h]} />
       <BodyMap session={h} catalog={data.catalog} />
       <div className="panel">
         <h2>Выполнено</h2>
@@ -821,6 +939,11 @@ export function Summary({ go, id, finished }: { go: Go; id: string; finished?: b
           <div className="line" key={n}>
             <span>
               {i.exercise.name}
+              {i.superset && (
+                <small>
+                  Суперсет · {h.items.find((x) => x !== i && x.superset === i.superset)?.exercise.name}
+                </small>
+              )}
               <small>
                 {setStats(i.marks.filter((m) => m.done).length, i.marks.filter(partial).length)}
               </small>
@@ -829,7 +952,7 @@ export function Summary({ go, id, finished }: { go: Go; id: string; finished?: b
                 const plan = setPlan(i, m)
                 return (
                   <small key={k}>
-                    {k + 1}.{' '}
+                    {k + 1}. {m.section ? setLabels[m.section] + ' · ' : ''}
                     {plan.kind !== 'time' && (pairedExercise(i, data.catalog) || m.variant)
                       ? modeNames(i.exercise)[plan.kind] + ' · '
                       : ''}

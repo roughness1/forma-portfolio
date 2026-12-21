@@ -15,6 +15,7 @@ declare global {
     Telegram?: {
       WebApp: {
         initData: string
+        shareToStory?(url: string): void
         ready(): void
         expand(): void
         setHeaderColor(c: string): void
@@ -127,6 +128,16 @@ function label(t: string) {
     (
       {
         mark: 'подходы',
+        appearance: 'оформление',
+        measurement: 'замеры',
+        unmeasure: 'замеры',
+        favourite: 'избранное',
+        goals: 'цели питания',
+        bundle: 'наборы',
+        unbundle: 'наборы',
+        preference: 'настройки упражнения',
+        section: 'подходы',
+        superset: 'суперсет',
         addSet: 'подходы',
         removeSet: 'подходы',
         setMode: 'подходы',

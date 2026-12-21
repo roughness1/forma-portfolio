@@ -1,7 +1,11 @@
+import { useArchive } from './TrainingExtras'
+import { monthsBefore, matches } from './insights'
+import { useToday } from './Water'
 import { useEffect, useState } from 'react'
 import { ChartNoAxesCombined, TimerReset, SkipForward, Pencil } from 'lucide-react'
 import {
-  defaultRest,
+  restTime,
+  performedVariants,
   restRemaining,
   sideMark,
   setExercise,
@@ -12,6 +16,7 @@ import {
   type Exercise,
   type Plan,
 } from './model'
+import { setLabels } from './model'
 import { ProgressChart, type ProgressEntry } from './ProgressChart'
 import { request, send, useDiary } from './store'
 import { actual, dateLabel, Sheet, sideNames } from './ui'
@@ -31,22 +36,27 @@ function clock(n: number) {
 }
 export function WorkoutDock({
   session,
+  activeEx,
   next,
   record,
   focus,
   more,
 }: {
   session: Session
+  activeEx?: string
   next?: ReturnType<typeof nextSet>
   record: () => void
   more: boolean
   focus: boolean
 }) {
   const { data } = useDiary()
-  const seconds = data.state.restSeconds ?? defaultRest
+  const seconds = restTime(data.state, session.restingFor)
   const [now, tick] = useState(Date.now)
   const [duration, change] = useState<string>()
   const left = restRemaining(session, seconds, now)
+  const ex = left ? session.restingFor : activeEx
+  const personal = data.state.exercisePrefs?.find((x) => x.ex === ex && x.seconds)
+  const displayed = left ? seconds : restTime(data.state, ex)
   useEffect(() => {
     const refresh = () => tick(Date.now())
     refresh()
@@ -67,7 +77,7 @@ export function WorkoutDock({
     <button
       className="restSettings"
       aria-label="Изменить длительность отдыха"
-      onClick={() => change(String(seconds))}
+      onClick={() => change(String(displayed))}
     >
       <TimerReset />
       {left ? (
@@ -76,7 +86,7 @@ export function WorkoutDock({
         </span>
       ) : (
         <span>
-          Отдых <b>{clock(seconds)}</b>
+          Отдых <b>{clock(displayed)}</b>
         </span>
       )}
       <Pencil />
@@ -132,14 +142,21 @@ export function WorkoutDock({
               ))}
             </div>
             <small>
-              От 1 до 3 600 секунд. Сохраним для следующих тренировок. Текущий отдых пересчитаем с
-              момента завершения подхода.
+              От 1 до 3 600 секунд.{' '}
+              {personal ? 'Для этого упражнения.' : 'Для упражнений без личной настройки.'} Текущий отдых
+              пересчитаем с момента завершения подхода.
             </small>
             <button
               className="primary"
               disabled={!Number.isInteger(+duration) || +duration < 1 || +duration > 3600}
               onClick={() => {
-                if (send({ type: 'restDuration', session: session.id, seconds: +duration }))
+                if (
+                  send(
+                    personal
+                      ? { type: 'preference', pref: { ...personal, seconds: +duration } }
+                      : { type: 'restDuration', session: session.id, seconds: +duration },
+                  )
+                )
                   change(undefined)
               }}
             >
@@ -152,7 +169,22 @@ export function WorkoutDock({
   )
 }
 function ProgressRows({ plan, e }: { plan: Plan; e: Exercise }) {
-  const [rows, show] = useState<ProgressEntry[]>()
+  const [latest, show] = useState<ProgressEntry[]>()
+  const [selectedPage, selectPage] = useState(0)
+  const [period, range] = useState('recent')
+  const { data } = useDiary()
+  const archive = useArchive(period !== 'recent')
+  const today = useToday(data.state.zone)
+  const start = period === 'all' || period === 'recent' ? '' : monthsBefore(today, +period)
+  const rows =
+    period === 'recent'
+      ? latest
+      : data.history
+          .filter((h) => h.date >= start)
+          .flatMap((h) => {
+            const item = performedVariants(h).find((i) => matches(i, plan, e.equipment))
+            return item ? [{ date: h.date, marks: item.marks }] : []
+          })
   const [error, fail] = useState(false)
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -169,7 +201,7 @@ function ProgressRows({ plan, e }: { plan: Plan; e: Exercise }) {
       active = false
     }
   }, [plan.ex, plan.kind, e.equipment, attempt])
-  if (error)
+  if (period === 'recent' && error)
     return (
       <button
         onClick={() => {
@@ -181,26 +213,64 @@ function ProgressRows({ plan, e }: { plan: Plan; e: Exercise }) {
       </button>
     )
   if (!rows) return <small>Загрузка…</small>
-  if (!rows.length) return <p>Пока нет записей</p>
+  const page = Math.min(selectedPage, Math.max(0, Math.ceil(rows.length / 5) - 1))
+
   return (
     <>
-      <ProgressChart rows={rows} kind={plan.kind} />
+      <select
+        aria-label="Период прогресса"
+        value={period}
+        onChange={(ev) => {
+          selectPage(0)
+          range(ev.target.value)
+        }}
+      >
+        <option value="recent">Последние три тренировки</option>
+        <option value="1">За месяц</option>
+        <option value="3">За три месяца</option>
+        <option value="12">За год</option>
+        <option value="all">За всё время</option>
+      </select>
+      {archive.status}
+      {!rows.length ? (
+        <p>Пока нет записей</p>
+      ) : (
+        <ProgressChart
+          key={period + rows.length}
+          page={page}
+          go={selectPage}
+          rows={rows}
+          kind={plan.kind}
+        />
+      )}
       <div className="progressRows">
-        {rows.map(({ date, marks }, i) => (
+        {rows.slice(page * 5, page * 5 + 5).map(({ date, marks }, i) => (
           <div key={i}>
             <b>{dateLabel(date, true)}</b>
             {plan.kind === 'side' ? (
               sides.map((side) => {
-                const values = marks.map((m) => sideMark(m, side)).filter((m) => m.done)
+                const values = marks
+                  .map((m) => ({ ...sideMark(m, side), section: m.section }))
+                  .filter((m) => m.done)
                 return (
                   <p key={side}>
                     {sideNames[side]} ·{' '}
-                    {values.map((m) => actual(m, { ...plan, kind: 'reps' })).join(' / ') || '—'}
+                    {values
+                      .map(
+                        (m) =>
+                          (m.section ? setLabels[m.section] + ' · ' : '') +
+                          actual(m, { ...plan, kind: 'reps' }),
+                      )
+                      .join(' / ') || '—'}
                   </p>
                 )
               })
             ) : (
-              <p>{marks.map((m) => actual(m, plan)).join(' / ')}</p>
+              <p>
+                {marks
+                  .map((m) => (m.section ? setLabels[m.section] + ' · ' : '') + actual(m, plan))
+                  .join(' / ')}
+              </p>
             )}
           </div>
         ))}
@@ -267,7 +337,6 @@ export function Progress({
             )}
             <div>
               <h3>{picked.e.name}</h3>
-              <small>Последние три тренировки с этим вариантом</small>
             </div>
             <ProgressRows key={selected} {...picked} />
           </div>

@@ -61,3 +61,6 @@ wrangler*.toml.*
 *.tgz
 *.orig
 *.swp
+/public/runtime/
+__pycache__/
+.venv/

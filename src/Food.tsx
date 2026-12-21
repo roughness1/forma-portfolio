@@ -1,3 +1,6 @@
+import { PhotoFood } from './PhotoFood'
+import { FoodGoals, SaveBundle, Bundles, CopyYesterday } from './FoodTools'
+import { Star } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import {
   ChevronLeft,
@@ -104,6 +107,7 @@ function Products({ close, choose }: { close: () => void; choose: (x: Unit) => v
         .flatMap((m) => m.items?.filter((x) => x.kind === 'product').map((x) => x.unit.id) || []),
     ),
   ].slice(0, 6)
+  const favourites = s.favourites ?? []
   const rows = all.filter((x) => norm(x.name).includes(norm(q)))
   return (
     <Sheet title="Продукты" close={close}>
@@ -113,6 +117,23 @@ function Products({ close, choose }: { close: () => void; choose: (x: Unit) => v
           <Plus />
           Свой продукт
         </button>
+        {!q && favourites.length > 0 && (
+          <div>
+            <b>Избранное</b>
+            <div className="chips">
+              {favourites.map((id) => {
+                const x = all.find((f) => f.id === id)
+                return (
+                  x && (
+                    <button key={id} onClick={() => choose(x)}>
+                      {x.name}
+                    </button>
+                  )
+                )
+              })}
+            </div>
+          </div>
+        )}
         {!q && recent.length > 0 && (
           <div>
             <b>Недавние</b>
@@ -144,6 +165,14 @@ function Products({ close, choose }: { close: () => void; choose: (x: Unit) => v
                   <Values v={x} />
                   {x.ml && <small>На 100 мл</small>}
                 </span>
+              </button>
+              <button
+                className="icon star"
+                aria-label={'Избранное · ' + x.name}
+                aria-pressed={favourites.includes(x.id)}
+                onClick={() => send({ type: 'favourite', id: x.id, on: !favourites.includes(x.id) })}
+              >
+                <Star />
               </button>
               {mine && (
                 <button className="icon" aria-label="Править продукт" onClick={() => open(mine)}>
@@ -454,11 +483,13 @@ function MealEditor({
     existing || { id: crypto.randomUUID(), day, note: '', total: false },
   )
   const [mode, setMode] = useState<'manual' | 'items'>(existing?.items ? 'items' : 'manual')
-  const [pick, show] = useState<'food' | 'menu' | 'scan'>()
+  const [pick, show] = useState<'food' | 'menu' | 'scan' | 'label' | 'dish'>()
   const today = useToday(s.zone)
   const items = m.items || []
   const set = (v: Partial<Meal>) => change({ ...m, ...v })
-  function append(x: Line, next = false) {
+  function append(x: Line | Line[], next = false) {
+    const incoming = Array.isArray(x) ? x : [x]
+    if (items.length + incoming.length > 100) return toast('Максимум 100 позиций')
     if (
       mode === 'manual' &&
       keys.some((k) => m[k] != null) &&
@@ -466,7 +497,7 @@ function MealEditor({
     )
       return
     set({
-      items: [...items, x],
+      items: [...items, ...incoming],
       total: false,
       kcal: undefined,
       p: undefined,
@@ -512,6 +543,11 @@ function MealEditor({
           <ScanBarcode />
           Сканировать штрихкод
         </button>
+        <div className="grid2">
+          <button onClick={() => show('label')}>Фото этикетки</button>
+          <button onClick={() => show('dish')}>Фото блюда</button>
+        </div>
+        <Bundles choose={append} />
         {mode === 'items' ? (
           <>
             {items.map((x, i) => (
@@ -561,6 +597,7 @@ function MealEditor({
               <b>За приём пищи</b>
               <Values v={sum(items.map(calculate))} />
             </div>
+            <SaveBundle meal={m} />
             {!items.length && <button onClick={() => setMode('manual')}>Быстрый ввод</button>}
           </>
         ) : (
@@ -610,6 +647,9 @@ function MealEditor({
           </button>
         )}
       </div>
+      {(pick === 'label' || pick === 'dish') && (
+        <PhotoFood mode={pick} close={() => show(undefined)} choose={append} />
+      )}
       {pick === 'scan' && <Scanner close={() => show(undefined)} append={append} />}
       {pick === 'food' && (
         <Products
@@ -673,6 +713,10 @@ export function Food({ day }: { day: string }) {
           <Plus />
           Добавить приём пищи
         </button>
+      </div>
+      <div className="panel stack mealTools">
+        <FoodGoals day={date} />
+        <CopyYesterday day={date} />
       </div>
       {s.meals
         .filter((m) => m.day > today)

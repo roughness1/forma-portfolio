@@ -144,6 +144,27 @@ export async function api(r: Request, env: Config, db: Store, local?: Account) {
     if (post && !r.headers.get('content-type')?.startsWith('application/json'))
       return fail('Ожидается JSON', 415)
     if (Number(r.headers.get('content-length')) > 500000) return fail('Слишком большой запрос', 413)
+    // Telegram fetches only the explicitly shared JPEG, never an authenticated diary or body photo.
+    if (path.startsWith('/api/story/') && r.method === 'GET') {
+      const id = path.slice('/api/story/'.length)
+      const now = Date.now()
+      if (!/^\d{13}-[a-f0-9-]{36}\.jpg$/.test(id) || Number(id.slice(0, 13)) <= now)
+        return fail('Ссылка недоступна', 404)
+      const [row] = await db.all<{ template: string }>(
+        'SELECT template FROM shares WHERE code=?',
+        'story:' + id,
+      )
+      if (!row) return fail('Ссылка недоступна', 404)
+      const bytes = Uint8Array.from(atob(JSON.parse(row.template).jpeg), (c) => c.charCodeAt(0))
+      return new Response(bytes, {
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'private, no-store',
+          'X-Robots-Tag': 'noindex',
+        },
+      })
+    }
     if (path.startsWith('/api/auth/')) return await login(r, env, db)
     if (path === '/api/menu' && r.method === 'GET') {
       const [row] = await db.all<{ payload: string }>(
@@ -186,6 +207,8 @@ export async function api(r: Request, env: Config, db: Store, local?: Account) {
     const { owner } = auth
     if (env.CLOSED !== '0' && !(await isMember(db, owner)))
       return fail('Сначала активируйте приглашение в боте.', 403)
+    const clearStories = (now: number) =>
+      db.run("DELETE FROM shares WHERE code>='story:' AND code<?", 'story:' + now + '~')
     const read = async () =>
       (
         await db.all<{ state: string; rev: number }>(
@@ -254,7 +277,8 @@ export async function api(r: Request, env: Config, db: Store, local?: Account) {
           owner,
           JSON.stringify(empty),
         )
-        if (!query.has('refresh'))
+        if (!query.has('refresh')) {
+          await clearStories(Date.now())
           await db.run(
             'INSERT INTO usage_log(owner,name,username,opened) VALUES(?,?,?,?) ON CONFLICT(owner) DO UPDATE SET name=excluded.name,username=excluded.username,opened=excluded.opened',
             owner,
@@ -262,6 +286,7 @@ export async function api(r: Request, env: Config, db: Store, local?: Account) {
             auth.username || null,
             Date.now(),
           )
+        }
       }
       const row = await read()
       if (!row) return forbidden()
@@ -335,6 +360,32 @@ export async function api(r: Request, env: Config, db: Store, local?: Account) {
     const row = await read()
     if (!row) return fail('Откройте дневник заново', 409)
     const state: State = JSON.parse(row.state)
+    if (path === '/api/story') {
+      const { jpeg } = z
+        .object({
+          jpeg: z
+            .string()
+            .max(430000)
+            .regex(/^\/9j\/[a-zA-Z0-9+/]+={0,2}$/),
+        })
+        .strict()
+        .parse(body)
+      if (jpeg.length % 4 || !atob(jpeg).endsWith('\xff\xd9')) return fail('Некорректная карточка')
+      const at = Date.now()
+      const key = 'story:' + (at + 600000) + '-' + crypto.randomUUID() + '.jpg'
+      // The non-UUID prefix keeps these capabilities disjoint from program shares.
+      await clearStories(at)
+      const saved = await db.run(
+        `INSERT INTO shares(code,template) SELECT ?,?
+       WHERE (SELECT count(*) FROM shares WHERE code >= 'story:' AND code < 'story;' AND json_extract(template,'$.owner')=?)<5`,
+        key,
+        JSON.stringify({ owner, jpeg }),
+        owner,
+      )
+      return saved
+        ? reply({ path: '/api/story/' + key.slice(6) })
+        : fail('Подождите перед созданием новой карточки', 429)
+    }
     if (path === '/api/share') {
       const { id } = z.object({ id: z.string() }).parse(body)
       if (!state.programs.some((p) => p.id === id)) return fail('Нет такой программы', 404)
@@ -379,6 +430,8 @@ export async function api(r: Request, env: Config, db: Store, local?: Account) {
       !(await db.all('SELECT 1 FROM history WHERE owner=? AND id=?', owner, command.id)).length
     )
       return fail('Тренировка не найдена.', 404)
+    if (command.type === 'measurement' && command.entry.day > localDay(Date.now(), state.zone))
+      return fail('Замер не может быть в будущем.', 422)
     if (command.type === 'meal' && command.meal.day > localDay(Date.now(), state.zone))
       return fail('Запись питания не может быть в будущем.', 422)
     // Only commands that resolve exercise references need the shared catalog.

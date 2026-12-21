@@ -1,0 +1,436 @@
+:root[data-accent] {
+  --tint: color-mix(in srgb, var(--violet) 10%, var(--panel));
+  --second: #087d71;
+}
+:root[data-accent='mint'] {
+  --violet: #087562;
+  --second: #6747df;
+}
+:root[data-accent='ocean'] {
+  --violet: #105fbb;
+}
+:root[data-accent='rose'] {
+  --violet: #b41b68;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #12131c;
+  --panel: #1d202d;
+  --ink: #f4f4fd;
+  --muted: #b7bbd0;
+  --soft: #292c3b;
+  --line: #393d50;
+  --violet: #bcadff;
+  --second: #65e8c3;
+  --shadow: 0 10px 24px -12px #02030b60, inset 0 1px #ffffff0a;
+  --mint: linear-gradient(130deg, #18413f, #242c46 52%, #392d56);
+  --tint: color-mix(in srgb, var(--violet) 18%, var(--panel));
+}
+:root[data-theme='dark'][data-accent='mint'] {
+  --violet: #61e5be;
+  --second: #bcadff;
+}
+:root[data-theme='dark'][data-accent='ocean'] {
+  --violet: #8bc8ff;
+}
+:root[data-theme='dark'][data-accent='rose'] {
+  --violet: #ff9bcc;
+}
+nav button.current,
+.profile b,
+.switchSide,
+.scanAction,
+.gods,
+.planRow b,
+.smallRing svg:not(.arcs),
+.setKind,
+.star[aria-pressed='true'] {
+  color: var(--violet);
+}
+.star[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+nav,
+.workoutDock,
+.collapsedExercise,
+.mark .row,
+.quickWater button,
+.smallRing svg:not(.arcs),
+.nutritionCard,
+.stepsCard,
+.metricSwitch [aria-pressed='true'],
+.focusModes [aria-pressed='true'] {
+  background: var(--panel);
+}
+nav button,
+.date,
+.ordinal,
+.weight > svg {
+  color: var(--muted);
+}
+.gods,
+.profile,
+.focusModes,
+.metricSwitch {
+  background: var(--tint);
+  border-color: var(--line);
+}
+.metricSwitch {
+  margin: 0;
+}
+.metricSwitch button {
+  font-size: 14px;
+  min-height: 44px;
+}
+.metricSwitch + small {
+  margin-top: 8px;
+}
+[data-theme='dark'] body {
+  background: var(--bg) !important;
+}
+[data-theme='dark'] :is(.brand, .hero, .programName, dialog) {
+  color: var(--ink);
+}
+[data-theme='dark'] :is(.hero, .timer, .progressChart, .foodSummary, .loginCard, .scanAction) {
+  background: var(--mint);
+  border-color: var(--line);
+}
+[data-theme='dark'] .water {
+  background: linear-gradient(155deg, var(--panel), #172f47);
+}
+[data-theme='dark'] .water :is(svg, .amount > small) {
+  color: #9edbff;
+}
+[data-theme='dark'] :is(.dayChoice, .choices, input, textarea, select) {
+  background: var(--soft);
+}
+[data-theme='dark'] .primary {
+  background: #eeeefb;
+  color: #171924;
+}
+[data-theme='dark'] .primary small {
+  color: #494e6a;
+}
+[data-theme='dark'] .danger {
+  color: #ffb0ac;
+  background: #46252e;
+}
+[data-theme='dark'] .chartPlot text {
+  fill: var(--muted);
+}
+[data-theme='dark'] .chartPlot rect {
+  fill: var(--tint);
+}
+[data-theme='dark'] :is(button.current:not(nav button), button.selected, .sync) {
+  color: #151624;
+}
+[data-theme='dark'] .error {
+  color: white;
+}
+@media (max-width: 410px) {
+  nav {
+    width: calc(100% - 12px);
+    gap: 1px;
+    padding: 5px;
+  }
+  nav button {
+    font-size: clamp(9px, 2.7vw, 11px);
+    white-space: nowrap;
+    letter-spacing: -0.03em;
+  }
+  .metricSwitch button {
+    font-size: 13px;
+    gap: 3px;
+  }
+  .metricSwitch button svg {
+    width: 16px;
+  }
+}
+@media (min-width: 831px) and (max-width: 1130px) {
+  nav {
+    gap: 2px;
+  }
+  nav button {
+    font-size: 14px;
+    padding: 8px;
+  }
+  nav button svg {
+    display: none;
+  }
+}
+.checkLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 15px;
+  color: var(--ink);
+}
+.checkLine input[type='checkbox'] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--violet);
+  appearance: auto;
+}
+.swatches {
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 4px;
+}
+.swatches button {
+  width: 44px;
+  min-height: 44px;
+  border-radius: 100%;
+  padding: 0;
+  color: white;
+}
+.swatches button[aria-pressed='true'] {
+  outline: 2px solid var(--violet);
+  outline-offset: 3px;
+}
+.setKind,
+.exerciseMemo,
+.coach,
+.bestBanner,
+.effort {
+  border-radius: 16px;
+  background: var(--tint);
+  padding: 12px;
+}
+.setKind {
+  display: inline-block;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 650;
+  align-self: start;
+}
+.exerciseMemo {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.effort {
+  padding: 0 12px;
+  background: var(--soft);
+}
+.effort summary {
+  padding: 13px 0;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+}
+.effort small {
+  margin: 8px 0;
+}
+.bestBanner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--mint);
+}
+.bestBanner svg {
+  width: 36px;
+  height: 36px;
+  color: var(--violet);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bestBanner svg {
+    animation: win 0.65s ease-out both;
+  }
+  @keyframes win {
+    0% {
+      transform: rotate(-25deg) scale(0.5);
+      opacity: 0;
+    }
+    55% {
+      transform: rotate(12deg) scale(1.25);
+    }
+    100% {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
+.chartPages {
+  margin-bottom: 10px;
+}
+.chartPages button {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.goalTable {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+}
+.goalTable b {
+  text-align: right;
+}
+.recognitionPreview,
+.storyPreview {
+  display: block;
+  object-fit: contain;
+  max-width: 100%;
+  max-height: 23dvh;
+  border-radius: 14px;
+  margin: auto;
+}
+.storyPreview {
+  max-height: 51dvh;
+}
+a.fileButton {
+  text-decoration: none;
+}
+.analyticsHero {
+  background: var(--mint);
+}
+.analyticsHero > .row b:first-letter {
+  text-transform: uppercase;
+}
+.monthly {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 6px;
+  align-items: baseline;
+  text-align: center;
+  padding: 12px 0;
+}
+.monthly strong,
+.trend strong {
+  font-size: clamp(22px, 6.7vw, 32px);
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.monthly small {
+  margin-top: 4px;
+}
+.weekMetrics {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 14px 8px;
+  text-align: right;
+  font-size: clamp(12px, 3.55vw, 16px);
+  font-variant-numeric: tabular-nums;
+}
+.weekMetrics > div {
+  display: contents;
+}
+.weekMetrics b,
+.weekMetrics small:first-child {
+  text-align: left;
+}
+.weekMetrics div:first-of-type > * {
+  color: var(--violet);
+}
+.heat {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: clamp(3px, 0.94vw, 6px);
+  margin: 6px 0;
+}
+.heat button {
+  padding: 0;
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 24%;
+  background: var(--line);
+}
+.heat button[data-count='1'] {
+  background: color-mix(in srgb, var(--violet) 62%, var(--panel));
+}
+.heat button[data-count='2'] {
+  background: color-mix(in srgb, var(--violet) 84%, var(--panel));
+}
+.heat button[data-count='3'] {
+  background: var(--violet);
+}
+.heat button[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.spark,
+.comparison {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.spark svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.spark input,
+.comparison input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: ew-resize;
+  padding: 0;
+  margin: 0;
+  touch-action: pan-y;
+}
+.spark:focus-within,
+.comparison:focus-within {
+  outline: 2px solid var(--violet);
+}
+.comparison {
+  aspect-ratio: 3/4;
+  background: var(--soft);
+  width: min(100%, 420px);
+  margin: auto;
+}
+.comparison > div,
+.comparison img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.comparison i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fff;
+  color: #161724;
+  padding: 6px 9px;
+  font-style: normal;
+  box-shadow: 0 1px 5px #0005;
+}
+.comparison i:before {
+  content: '';
+  position: absolute;
+  top: -100vh;
+  bottom: -100vh;
+  left: 50%;
+  width: 2px;
+  background: #fff;
+  z-index: -1;
+}
+.weekMetrics {
+  grid-template-columns: 1.1fr auto 1fr 1fr;
+}
+.weekMetrics span {
+  overflow-wrap: normal;
+}
+.monthly > div {
+  align-self: start;
+}
+.monthly strong {
+  display: block;
+  font-size: clamp(20px, 5.6vw, 29px);
+}
+[data-theme='dark'] .profile.current {
+  color: var(--ink);
+}

@@ -29,7 +29,7 @@ try {
       }
     })
   })
-  for (const file of ['browser', 'features', 'scanner', 'web', 'motion', 'sets', 'now']) {
+  for (const file of ['browser', 'features', 'scanner', 'web', 'motion', 'sets', 'now', 'extras']) {
     const child = spawn(process.execPath, ['--import', 'tsx', 'tests/' + file + '.ts'], {
       stdio: 'inherit',
       env: { ...env, BASE_URL: 'http://127.0.0.1:' + port },

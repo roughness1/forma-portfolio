@@ -1,3 +1,4 @@
+import { AppearanceSettings } from './Appearance'
 import { useState } from 'react'
 import { KeyRound, Copy, RefreshCw } from 'lucide-react'
 import { useDiary, send, toast, request, refreshActivity, browserLogin, logout } from './store'
@@ -72,6 +73,7 @@ export function Profile() {
           Сохранить профиль
         </button>
       </div>
+      <AppearanceSettings />
       <Water date={today} settings />
       <div className="panel stack">
         <h2>Apple «Здоровье»</h2>

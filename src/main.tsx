@@ -1,8 +1,21 @@
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { LayoutGrid, Dumbbell, Utensils, History, UserRound, CloudOff, LoaderCircle } from 'lucide-react'
+import {
+  LayoutGrid,
+  Dumbbell,
+  Utensils,
+  History,
+  UserRound,
+  CloudOff,
+  LoaderCircle,
+  ChartNoAxesCombined,
+} from 'lucide-react'
 import './style.css'
 import './motion.css'
+import './extras.css'
+import { useRestAlarm } from './TrainingExtras'
+import { useAppearance } from './Appearance'
+const Analytics = lazy(() => import('./Analytics').then((m) => ({ default: m.Analytics })))
 import { feedback, useTabIndicator } from './motion'
 import { Home } from './Home'
 import { Programs } from './Programs'
@@ -16,9 +29,12 @@ const tabs = [
   ['programs', 'Программы', Dumbbell],
   ['food', 'Питание', Utensils],
   ['history', 'История', History],
+  ['analytics', 'Аналитика', ChartNoAxesCombined],
 ] as const
 function App() {
   const { data, failed, pending, labels, message, authNeeded, signedOut } = useDiary()
+  useRestAlarm(authNeeded ? undefined : data?.state)
+  useAppearance(authNeeded ? undefined : data?.state.appearance)
   const [page, set] = useState<Page>('home'),
     [id, focus] = useState(''),
     [copy, prompt] = useState(params.get('copy')),
@@ -133,6 +149,10 @@ function App() {
         ) : page === 'food' ? (
           <Suspense fallback={<LoaderCircle className="spin" />}>
             <Food day={id} />
+          </Suspense>
+        ) : page === 'analytics' ? (
+          <Suspense fallback={<LoaderCircle className="spin" />}>
+            <Analytics go={go} />
           </Suspense>
         ) : page === 'profile' ? (
           <Profile />

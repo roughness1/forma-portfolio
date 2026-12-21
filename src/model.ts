@@ -100,7 +100,13 @@ export const programSchema = z
 export type Program = z.infer<typeof programSchema>
 const waterSchema = z.object({ id: uuid, day: dateSchema, ml: z.int().positive().max(100000) })
 export type WaterEntry = z.infer<typeof waterSchema>
+const sectionSchema = z.enum(['work', 'warmup', 'drop'])
+export type SectionKind = z.infer<typeof sectionSchema>
+export const setLabels = { work: 'Рабочий', warmup: 'Разминка', drop: 'Дроп-сет' }
 const markSchema = z.object({
+  techniqueIssue: z.boolean().optional(),
+  rpe: z.number().min(1).max(10).multipleOf(0.5).optional(),
+  rir: z.int().min(0).max(20).optional(),
   done: z.boolean(),
   weight: z.number().min(0).max(9999).optional(),
   value: positive.optional(),
@@ -112,6 +118,7 @@ export type Side = (typeof sides)[number]
 export type SetMode = 'side' | 'reps'
 export type SetResult = Mark &
   Partial<Record<Side, Mark>> & {
+    section?: SectionKind
     variant?: { kind: SetMode; exercise: Exercise }
   }
 export function sideMark(m: SetResult, side: Side): Mark {
@@ -125,6 +132,7 @@ export const recorded = (m: SetResult) => m.done || partial(m)
 const filled = (m?: Mark) => !!m && (m.done || m.weight != null || m.value != null)
 export const hasResult = (m: SetResult) => filled(m) || filled(m.left) || filled(m.right)
 export type Item = {
+  superset?: string
   sourceIndex?: number
   switchedFrom?: Plan
   plan: Plan
@@ -167,6 +175,7 @@ export type Session = {
   paused?: number
   breaks: number
   restStarted?: number
+  restingFor?: string
   items: Item[]
 }
 export const defaultRest = 90
@@ -192,7 +201,46 @@ export type History = Session & {
   kg?: number
   kcal?: number
 }
+const measureNumber = z.number().positive().max(999).optional()
+export const measurementSchema = z
+  .object({
+    day: dateSchema,
+    kg: measureNumber,
+    chest: measureNumber,
+    waist: measureNumber,
+    arm: measureNumber,
+    thigh: measureNumber,
+  })
+  .refine((m) => Object.values(m).some((v) => typeof v === 'number'))
+export type Measurement = z.infer<typeof measurementSchema>
+const exercisePref = z.object({
+  ex: id,
+  note: z.string().max(500),
+  seconds: z.int().min(1).max(3600).optional(),
+  step: z.number().min(0.01).max(100).optional(),
+})
+const goal = z.number().positive().max(100000).optional()
+const goals = z.object({ kcal: goal, p: goal, f: goal, c: goal })
+const look = z.object({
+  theme: z.enum(['light', 'dark', 'system']),
+  accent: z.enum(['violet', 'mint', 'ocean', 'rose']),
+  sound: z.boolean(),
+  vibrate: z.boolean(),
+})
+export type Appearance = z.infer<typeof look>
+export const defaultLook: Appearance = { theme: 'light', accent: 'violet', sound: false, vibrate: true }
+const bundleSchema = z.object({
+  id: uuid,
+  name: title,
+  meal: mealSchema.refine((m) => !!m.items?.length),
+})
 export type State = {
+  appearance?: Appearance
+  measurements?: Measurement[]
+  exercisePrefs?: z.infer<typeof exercisePref>[]
+  goals?: z.infer<typeof goals>
+  favourites?: string[]
+  bundles?: z.infer<typeof bundleSchema>[]
   programs: Program[]
   active: string
   next: Record<string, string>
@@ -240,6 +288,16 @@ const index = z.int().min(0)
 const edit = { session: uuid, index }
 const setEdit = { ...edit, set: index, confirmed: z.boolean().optional() }
 export const commandSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('appearance'), appearance: look }),
+  z.object({ type: z.literal('measurement'), entry: measurementSchema }),
+  z.object({ type: z.literal('unmeasure'), day: dateSchema }),
+  z.object({ type: z.literal('preference'), pref: exercisePref }),
+  z.object({ type: z.literal('goals'), goals }),
+  z.object({ type: z.literal('favourite'), id: z.string().min(1).max(250), on: z.boolean() }),
+  z.object({ type: z.literal('bundle'), bundle: bundleSchema }),
+  z.object({ type: z.literal('unbundle'), id: uuid }),
+  z.object({ type: z.literal('section'), ...edit, set: index, section: sectionSchema }),
+  z.object({ type: z.literal('superset'), ...edit, partner: index.optional() }),
   z.object({ type: z.literal('profile'), kg: z.number().positive().max(999).optional(), zone }),
   z.object({ type: z.literal('exercise'), exercise: exerciseSchema }),
   z.object({ type: z.literal('program'), program: programSchema }),
@@ -420,7 +478,58 @@ export function apply(
     return { plan, exercise, marks: Array.from({ length: plan.count }, () => ({ done: false })) }
   }
   switch (c.type) {
+    case 'appearance':
+      s.appearance = c.appearance
+      break
+    case 'goals':
+      s.goals = c.goals
+      break
+    case 'favourite': {
+      const ids = (s.favourites || []).filter((x) => x !== c.id)
+      s.favourites = c.on ? [c.id, ...ids] : ids
+      ensure(s.favourites.length <= 500, 'Лимит избранного — 500')
+      break
+    }
+    case 'bundle':
+      s.bundles = [c.bundle, ...(s.bundles || []).filter((x) => x.id !== c.bundle.id)]
+      ensure(
+        s.bundles.length <= 50 && JSON.stringify(s.bundles).length <= 120000,
+        'Удалите ненужные наборы или сократите состав',
+      )
+      break
+    case 'unbundle':
+      s.bundles = s.bundles?.filter((x) => x.id !== c.id)
+      break
+    case 'measurement':
+    case 'unmeasure': {
+      const day = c.type === 'measurement' ? c.entry.day : c.day
+      ensure(day <= localDay(at, s.zone), 'Выберите прошедший день или сегодня')
+      const previous = s.measurements || []
+      const latest = previous.find((x) => x.kg != null)
+      const rows = previous.filter((x) => x.day !== day)
+      if (c.type === 'measurement') rows.push(c.entry)
+      s.measurements = rows.sort((a, b) => b.day.localeCompare(a.day))
+      const weight = s.measurements.find((x) => x.kg != null)
+      if (weight?.day === day || (latest?.day === day && latest.kg === s.kg)) s.kg = weight?.kg
+      break
+    }
+    case 'preference':
+      if (s.session?.restingFor === c.pref.ex && !restRemaining(s.session, restTime(s, c.pref.ex), at)) {
+        delete s.session.restStarted
+        delete s.session.restingFor
+      }
+      s.exercisePrefs = [c.pref, ...(s.exercisePrefs || []).filter((x) => x.ex !== c.pref.ex)]
+      ensure(JSON.stringify(s.exercisePrefs).length < 120000, 'Слишком много заметок')
+      break
     case 'profile':
+      if (c.kg && c.kg !== s.kg) {
+        const day = localDay(at, c.zone)
+        const rows = s.measurements || []
+        s.measurements = [
+          { ...rows.find((r) => r.day === day), day, kg: c.kg },
+          ...rows.filter((r) => r.day !== day),
+        ]
+      }
       s.kg = c.kg
       s.zone = c.zone
       break
@@ -519,12 +628,18 @@ export function apply(
       const p = s.programs.find((p) => p.id === w.program)
       ensure(p)
       const di = p.days.findIndex((d) => d.id === w.day)
-      if (c.type === 'skipRest') {
+      const clearRest = () => {
         delete w.restStarted
+        delete w.restingFor
+      }
+      if (c.type === 'skipRest') {
+        clearRest()
       } else if (c.type === 'restDuration') {
-        if (!restRemaining(w, s.restSeconds ?? defaultRest, at)) delete w.restStarted
-        s.restSeconds = c.seconds
-        if (!restRemaining(w, c.seconds, at)) delete w.restStarted
+        if (!restRemaining(w, restTime(s, w.restingFor), at)) clearRest()
+        if (w.restingFor && s.exercisePrefs?.some((x) => x.ex === w.restingFor && x.seconds)) {
+          s.exercisePrefs.find((x) => x.ex === w.restingFor)!.seconds = c.seconds
+        } else s.restSeconds = c.seconds
+        if (!restRemaining(w, c.seconds, at)) clearRest()
       } else if (c.type === 'pause') {
         if (c.paused) w.paused ??= at
         else if (w.paused) {
@@ -532,7 +647,7 @@ export function apply(
           delete w.paused
         }
       } else if (c.type === 'finish') {
-        delete w.restStarted
+        clearRest()
         delete s.session
         if (!performed(w).length) {
           ensure(c.discard, 'Нет выполненных подходов')
@@ -573,7 +688,44 @@ export function apply(
         const i = w.items[c.index]
         ensure(i)
         switch (c.type) {
+          case 'section': {
+            const m = i.marks[c.set]
+            ensure(m && !i.retired && !i.skipped)
+            ensure(c.set !== 0 || c.section !== 'drop')
+            if (c.section === 'work') delete m.section
+            else m.section = c.section
+            if (
+              c.section === 'drop' &&
+              !m.done &&
+              i.marks[c.set - 1]?.done &&
+              w.restingFor === setExercise(i, i.marks[c.set - 1]).id
+            )
+              clearRest()
+            break
+          }
+          case 'superset': {
+            ensure(!i.skipped && !i.retired)
+            const other = c.partner == null ? undefined : w.items[c.partner]
+            if (c.partner != null)
+              ensure(
+                i.marks.length &&
+                  other &&
+                  other.marks.length &&
+                  other !== i &&
+                  !other.skipped &&
+                  !other.retired &&
+                  (!other.superset || other.superset === i.superset),
+              )
+            const old = i.superset
+            if (old) for (const it of w.items) if (it.superset === old) delete it.superset
+            if (other) i.superset = other.superset = op
+            break
+          }
           case 'skip':
+            if (i.superset) {
+              const group = i.superset
+              for (const it of w.items) if (it.superset === group) delete it.superset
+            }
             i.skipped = !i.skipped
             break
           case 'addSet':
@@ -587,6 +739,11 @@ export function apply(
             ensure(!hasResult(m) || c.confirmed, 'Подтвердите удаление результата')
             if (c.type === 'removeSet') {
               i.marks.splice(c.set, 1)
+              if (!i.marks.length && i.superset) {
+                const group = i.superset
+                for (const it of w.items) if (it.superset === group) delete it.superset
+              }
+              if (i.marks[0]?.section === 'drop') delete i.marks[0].section
               break
             }
             const paired = pairedExercise(i, catalog)
@@ -596,6 +753,7 @@ export function apply(
               c.kind === i.plan.kind
                 ? { done: false }
                 : { done: false, variant: { kind: c.kind, exercise: paired } }
+            if (m.section) i.marks[c.set].section = m.section
             break
           }
           case 'mark': {
@@ -611,9 +769,16 @@ export function apply(
               ensure(!c.side)
               i.marks[c.set] = mark
             }
+            if (m.section) i.marks[c.set].section = m.section
             if (m.variant) i.marks[c.set].variant = m.variant
             // Use the time of the original tap, even if an offline queue is replayed later.
-            if (!m.done && i.marks[c.set].done) w.restStarted = at
+            if (!m.done && i.marks[c.set].done) {
+              if (chainNext(w, c.index, c.set) != null) clearRest()
+              else {
+                w.restStarted = at
+                w.restingFor = setExercise(i, m).id
+              }
+            }
             if (i.retired && !i.marks.some(recorded)) w.items.splice(c.index, 1)
             break
           }
@@ -650,6 +815,12 @@ export function apply(
                 switchedFrom: i.plan,
               }
             } else if (c.type === 'replace') replacement = item(c.plan)
+            if (i.superset) {
+              const group = i.superset
+              if (replacement) replacement.superset = group
+              else for (const it of w.items) if (it.superset === group) delete it.superset
+              delete i.superset
+            }
             const keep = i.marks.some(recorded)
             if (keep) i.retired = true
             w.items.splice(c.index + Number(keep), keep ? 0 : 1, ...(replacement ? [replacement] : []))
@@ -662,12 +833,32 @@ export function apply(
   return { state: s }
 }
 
+export function restTime(s: State, ex?: string) {
+  return s.exercisePrefs?.find((x) => x.ex === ex)?.seconds ?? s.restSeconds ?? defaultRest
+}
+// A drop follows immediately. Superset partners share a break after a full round.
+export function chainNext(w: Session, index: number, set: number) {
+  const item = w.items[index]
+  const next = item.marks[set + 1]
+  if (next?.section === 'drop' && !next.done) return index
+  if (!item.superset || item.marks[set].section === 'warmup') return
+  const partner = w.items.findIndex(
+    (i, k) => k !== index && i.superset === item.superset && !i.retired && !i.skipped,
+  )
+  if (partner < 0) return
+  const rounds = (i: Item) =>
+    i.marks.filter((m) => m.section !== 'warmup' && m.section !== 'drop' && m.done).length
+  const other = w.items[partner]
+  if (rounds(item) > rounds(other) && other.marks.some((m) => !m.done)) return partner
+}
+
 // A timestamp from the device may go backwards. Revision orders the entries even after editing an earlier set.
 export function hintFor(data: Snapshot, p: Plan, side?: Side, equipment?: Exercise['equipment']) {
   const pick = (s: Session) =>
     s.items
       .flatMap((x) =>
         x.marks.flatMap((m) => {
+          if (m.section) return []
           const actual = setPlan(x, m)
           if (
             actual.ex !== p.ex ||
@@ -686,7 +877,7 @@ export function hintFor(data: Snapshot, p: Plan, side?: Side, equipment?: Exerci
   const recent = [...(data.state.session ? pick(data.state.session) : []), ...history.flatMap(pick)]
   // The old index has no equipment column. A personal exercise can change machines under the same ID.
   const prior =
-    equipment && data.state.custom.some((e) => e.id === p.ex)
+    !data.next || (equipment && data.state.custom.some((e) => e.id === p.ex))
       ? undefined
       : data.hints?.find((h) => h.ex === p.ex && h.kind === p.kind && h.side === (side || ''))
   return {

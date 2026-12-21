@@ -55,15 +55,22 @@ export const target = (p: Plan) =>
       (p.max ? '–' + p.max : '') +
       (p.kind === 'time' ? ' сек' : p.kind === 'side' ? ' на сторону' : '')
 export const actual = (m: Mark, p: Plan) =>
-  [
+  ([
     m.weight != null ? m.weight + ' кг' : '',
     m.value ? m.value + (p.kind === 'time' ? ' сек' : p.kind === 'side' ? ' на сторону' : ' повт.') : '',
   ]
     .filter(Boolean)
-    .join(' × ') || 'Выполнено'
+    .join(' × ') || 'Выполнено') +
+  (m.rpe ? ' · RPE ' + m.rpe : '') +
+  (m.rir != null ? ' · RIR ' + m.rir : '') +
+  (m.techniqueIssue ? ' · сбой техники' : '')
 export const groups = (e: Exercise) => e.primary.map((m) => muscles[m]).join(', ')
 export const duration = (ms: number) =>
   ms < 60000 ? Math.floor(ms / 1000) + ' сек' : Math.floor(ms / 60000) + ' мин'
+export function totalTime(ms: number) {
+  const min = Math.floor(ms / 60000)
+  return min >= 60 ? Math.floor(min / 60) + ' ч ' + (min % 60 ? (min % 60) + ' мин' : '') : duration(ms)
+}
 export const dateLabel = (day: string, year = false) =>
   new Date(day + 'T12:00:00').toLocaleDateString('ru', {
     day: 'numeric',
@@ -268,5 +275,6 @@ export function Info({ e, plan }: { e: Exercise; plan?: Plan }) {
     </div>
   )
 }
-export type Page = 'home' | 'programs' | 'food' | 'history' | 'profile' | 'workout' | 'summary'
+export type Page =
+  'analytics' | 'home' | 'programs' | 'food' | 'history' | 'profile' | 'workout' | 'summary'
 export type Go = (page: Page, id?: string) => void
