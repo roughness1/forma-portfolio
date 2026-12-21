@@ -189,7 +189,10 @@ try {
   await cdp.send('DOM.enable')
   await cdp.send('CSS.enable')
   const { root } = await cdp.send('DOM.getDocument')
-  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'section h3' })
+  const { nodeId } = await cdp.send('DOM.querySelector', {
+    nodeId: root.nodeId,
+    selector: '.activeExercise h3 .sessionProgress > span:first-child',
+  })
   const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
   assert.ok(fonts.some((f) => f.isCustomFont && f.familyName.includes('Adwaita')))
   assert.deepEqual(uploads, [])

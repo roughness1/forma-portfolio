@@ -1878,11 +1878,114 @@ input[type='date'] {
 .collapsedExercise svg {
   width: 17px;
 }
-.targetLine {
-  margin-block: -9px;
+.exerciseOverview {
+  position: relative;
+}
+.exerciseOverview > .icon {
+  position: absolute;
+  right: 0;
+  top: -5px;
 }
 .sessionProgress {
-  flex-shrink: 0;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  padding: 0;
+  gap: 12px 8px;
+}
+.sessionProgress > span:first-child {
+  grid-column: 1/-1;
+  padding-right: 42px;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+}
+.sessionProgress .flex {
+  color: var(--violet);
+  gap: 4px;
+}
+.sessionProgress .flex svg {
+  width: 17px;
+}
+.progressChart {
+  padding: 12px;
+  border-radius: 20px;
+  background: linear-gradient(140deg, #e1f8f6, #f3f5ff 45%, #f2edff);
+  font-variant-numeric: tabular-nums;
+}
+.metricSwitch {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 15px;
+  background: #dcdaf490;
+  margin-bottom: 12px;
+}
+.metricSwitch button {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  padding: 4px;
+}
+.metricSwitch [aria-pressed='true'] {
+  background: white;
+  box-shadow: 0px 2px 6px #43359015;
+  color: var(--violet);
+}
+.chartValues {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.chartValues > div {
+  flex: 1;
+}
+.chartValues strong {
+  font-size: clamp(20px, 6.1vw, 28px);
+  letter-spacing: -0.03em;
+}
+.chartValues small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.chartValues i {
+  width: 9px;
+  height: 9px;
+  border-radius: 100%;
+}
+.chartPlot {
+  position: relative;
+  margin: 8px -6px 0;
+}
+.chartPlot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.chartPlot text {
+  fill: #52566e;
+  font-size: 14px;
+}
+.chartPlot .chosen {
+  fill: var(--violet);
+  font-weight: 750;
+}
+.chartPlot button {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 20%;
+  translate: -50% 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
 }
 .nextPreview {
   display: grid;
@@ -1934,7 +2037,7 @@ input[type='date'] {
   padding: 8px;
   line-height: 1.16;
 }
-.workoutDock small {
+.workoutDock > .primary small {
   color: #e2dfff;
   font-size: 12px;
 }

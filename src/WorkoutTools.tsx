@@ -9,10 +9,10 @@ import {
   sides,
   type Session,
   type Item,
-  type SetResult,
   type Exercise,
   type Plan,
 } from './model'
+import { ProgressChart, type ProgressEntry } from './ProgressChart'
 import { request, send, useDiary } from './store'
 import { actual, dateLabel, Sheet, sideNames } from './ui'
 
@@ -151,15 +151,14 @@ export function WorkoutDock({
     </div>
   )
 }
-type Entry = { date: string; marks: SetResult[] }
 function ProgressRows({ plan, e }: { plan: Plan; e: Exercise }) {
-  const [rows, show] = useState<Entry[]>()
+  const [rows, show] = useState<ProgressEntry[]>()
   const [error, fail] = useState(false)
   const [attempt, retry] = useState(0)
   useEffect(() => {
     let active = true
     const params = new URLSearchParams({ ex: plan.ex, kind: plan.kind, equipment: e.equipment })
-    request<Entry[]>('progress?' + params)
+    request<ProgressEntry[]>('progress?' + params)
       .then((v) => {
         if (active) show(v)
       })
@@ -184,29 +183,42 @@ function ProgressRows({ plan, e }: { plan: Plan; e: Exercise }) {
   if (!rows) return <small>Загрузка…</small>
   if (!rows.length) return <p>Пока нет записей</p>
   return (
-    <div className="progressRows">
-      {rows.map(({ date, marks }, i) => (
-        <div key={i}>
-          <b>{dateLabel(date, true)}</b>
-          {plan.kind === 'side' ? (
-            sides.map((side) => {
-              const values = marks.map((m) => sideMark(m, side)).filter((m) => m.done)
-              return (
-                <p key={side}>
-                  {sideNames[side]} ·{' '}
-                  {values.map((m) => actual(m, { ...plan, kind: 'reps' })).join(' / ') || '—'}
-                </p>
-              )
-            })
-          ) : (
-            <p>{marks.map((m) => actual(m, plan)).join(' / ')}</p>
-          )}
-        </div>
-      ))}
-    </div>
+    <>
+      <ProgressChart rows={rows} kind={plan.kind} />
+      <div className="progressRows">
+        {rows.map(({ date, marks }, i) => (
+          <div key={i}>
+            <b>{dateLabel(date, true)}</b>
+            {plan.kind === 'side' ? (
+              sides.map((side) => {
+                const values = marks.map((m) => sideMark(m, side)).filter((m) => m.done)
+                return (
+                  <p key={side}>
+                    {sideNames[side]} ·{' '}
+                    {values.map((m) => actual(m, { ...plan, kind: 'reps' })).join(' / ') || '—'}
+                  </p>
+                )
+              })
+            ) : (
+              <p>{marks.map((m) => actual(m, plan)).join(' / ')}</p>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
   )
 }
-export function Progress({ item, paired }: { item: Item; paired?: Exercise }) {
+export function Progress({
+  item,
+  paired,
+  title,
+  target,
+}: {
+  item: Item
+  paired?: Exercise
+  title: string
+  target: string
+}) {
   const [selected, select] = useState<Plan['kind']>()
   const options = new Map<Plan['kind'], { e: Exercise; plan: Plan }>()
   options.set(item.plan.kind, { e: item.exercise, plan: item.plan })
@@ -221,13 +233,21 @@ export function Progress({ item, paired }: { item: Item; paired?: Exercise }) {
   const picked = selected && options.get(selected)
   return (
     <>
-      <button
-        className="link sessionProgress"
-        onClick={() => select(nextSet(item)?.plan.kind ?? item.plan.kind)}
-      >
-        <ChartNoAxesCombined />
-        Прогресс
-      </button>
+      <h3 aria-label={title}>
+        <button
+          className="plain sessionProgress"
+          aria-label="Прогресс"
+          aria-haspopup="dialog"
+          onClick={() => select(nextSet(item)?.plan.kind ?? item.plan.kind)}
+        >
+          <span>{title}</span>
+          <small>{target}</small>
+          <span className="flex">
+            <ChartNoAxesCombined />
+            Прогресс
+          </span>
+        </button>
+      </h3>
       {picked && (
         <Sheet title="Прогресс" close={() => select(undefined)}>
           <div className="stack">

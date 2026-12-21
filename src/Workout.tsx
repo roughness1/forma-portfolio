@@ -452,19 +452,18 @@ export function Workout({ go }: { go: Go }) {
           })
           return (
             <section className={'panel stack' + (focus ? ' activeExercise' : '')} key={index}>
-              <div className="row">
-                <h3>
-                  {index + 1}. {e.name}
-                </h3>
+              <div className="exerciseOverview">
+                <Progress
+                  item={item}
+                  paired={paired}
+                  title={`${index + 1}. ${e.name}`}
+                  target={setTarget(item, modes)}
+                />
                 {!retired && (
                   <button className="icon" aria-label="Действия" onClick={() => open(index)}>
                     <Ellipsis />
                   </button>
                 )}
-              </div>
-              <div className="row targetLine">
-                <small>{setTarget(item, modes)}</small>
-                <Progress item={item} paired={paired} />
               </div>
               {focus &&
                 next &&

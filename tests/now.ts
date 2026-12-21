@@ -104,6 +104,70 @@ try {
   await rows.getByText('Левая · 18 кг × 10 повт.').waitFor()
   await rows.getByText('Правая · 20 кг × 11 повт.').waitFor()
   assert.doesNotMatch(await rows.innerText(), /46 кг/)
+  const chart = page.locator('.progressChart')
+  const plot = chart.locator('.chartPlot')
+  assert.equal(await plot.locator('circle').count(), 2)
+  assert.equal(await plot.locator('line[stroke-width]').count(), 0)
+  await click('Закрыть')
+  // Simulate older workout dates without changing the clock used for offline saves.
+  await page.route('**/api/progress?*', (route) => {
+    const kind = new URL(route.request().url()).searchParams.get('kind')
+    const json = [3, 2, 1].map((n) => ({
+      date: '2026-12-' + (n * 4 + 8),
+      marks:
+        kind === 'side'
+          ? [
+              {
+                done: true,
+                left: { done: true, weight: 14 + n * 2, value: 8 + n },
+                right: { done: true, weight: 16 + n * 2, value: n === 2 ? undefined : 7 + n },
+              },
+            ]
+          : kind === 'time'
+            ? [{ done: true, value: 30 * n }]
+            : [
+                { done: true, weight: 40 + n * 2.5, value: 10 - n },
+                { done: true, weight: 35, value: 11 + n },
+              ],
+    }))
+    return route.fulfill({ json })
+  })
+  await page.locator('.activeExercise h3').getByText(row).click()
+  await chart.getByText('47,5 кг').waitFor()
+  assert.deepEqual(
+    await plot
+      .locator('text')
+      .allTextContents()
+      .then((labels) => labels.slice(-3)),
+    ['12.12', '16.12', '20.12'],
+  )
+  await plot.getByRole('button').first().click()
+  await chart.getByText('42,5 кг').waitFor()
+  await click('Повторы')
+  await chart.getByText('12 повт.').waitFor()
+  await click('По сторонам')
+  await chart.getByText('22 кг').waitFor()
+  assert.equal(await plot.locator('circle').count(), 6)
+  assert.equal(await plot.locator('line[stroke-width]').count(), 4)
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.equal(
+      await page.locator('dialog[open]').evaluate((el) => el.scrollWidth > el.clientWidth),
+      false,
+    )
+    await page.screenshot({ path: 'test-results/chart-' + width + '.png', animations: 'disabled' })
+  }
+  await click('Повторы')
+  await plot.getByRole('button').nth(1).click()
+  assert.equal(await plot.locator('circle').count(), 5)
+  assert.equal(await plot.locator('line[stroke-width]').count(), 2)
+  await chart.getByText('—', { exact: true }).waitFor()
+  await click('Закрыть')
+  await page.locator('.collapsedExercise').filter({ hasText: 'Планка' }).click()
+  await click('Прогресс')
+  await chart.getByText('90 сек').waitFor()
+  await click('Вес')
+  await chart.getByText('Вес не указан').waitFor()
   assert.deepEqual(errors, [])
   console.log('Сейчас, отдых, возврат, подсказки и прогресс по сторонам OK')
 } catch (err) {
