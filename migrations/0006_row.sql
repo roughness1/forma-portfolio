@@ -1,0 +1,2 @@
+UPDATE exercises SET payload=json_set(payload,'$.unilateral','single_chest_row') WHERE id='chest_row';
+INSERT INTO exercises VALUES('single_chest_row','{"id":"single_chest_row","name":"Тяга одной рукой в тренажёре с упором грудью","aliases":["one arm chest supported row","single arm chest supported machine row","тяга в тренажёре с упором грудью одной рукой"],"equipment":"machine","primary":["middle back"],"secondary":["lats","biceps"],"movement":"horizontalRow","perSide":true}');

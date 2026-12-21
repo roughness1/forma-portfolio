@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily Forma update-menu
+[Timer]
+OnCalendar=*-*-* 07:30:00
+RandomizedDelaySec=30min
+Persistent=true
+[Install]
+WantedBy=timers.target

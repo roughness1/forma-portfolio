@@ -1,0 +1,44 @@
+{
+  "name": "forma-diary",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "tsx server/local.ts",
+    "build": "tsc --noEmit && vite build",
+    "test": "tsx --test tests/*.test.ts tests/*.test.mjs",
+    "catalog": "node scripts/catalog.mjs",
+    "menu": "node scripts/menu.mjs",
+    "preview:worker": "wrangler dev --local --config wrangler.example.jsonc --persist-to .local/cf-isolated --port 8791 --var BOT_TOKEN:test-only-fake --var CLOSED:0",
+    "test:ui": "node scripts/check-ui.mjs",
+    "typecheck": "tsc --noEmit --noUnusedLocals",
+    "check": "pnpm run typecheck && pnpm test && pnpm build",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans": "^5.3.1",
+    "@fontsource-variable/noto-sans-ethiopic": "^5.3.1",
+    "@zxing/library": "0.23.0",
+    "jose": "6.3.1",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "bwip-js": "4.11.4",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "wrangler": "^4.173.1"
+  },
+  "packageManager": "pnpm@11.25.0"
+}

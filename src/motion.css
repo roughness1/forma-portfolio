@@ -1,0 +1,403 @@
+/* Position the active tab independently of the button hit areas. */
+@media (min-width: 831px) {
+  nav {
+    position: relative;
+  }
+}
+nav button {
+  position: relative;
+}
+.tabIndicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--tint);
+  border-radius: 17px;
+  pointer-events: none;
+}
+.counter {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  display: inline-grid;
+}
+.counter > span {
+  grid-area: 1 / 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .counter:has([data-frame]) > span:first-child {
+    opacity: 0;
+  }
+  .counter [data-frame]::after {
+    content: attr(data-frame);
+  }
+}
+.smallRing > svg {
+  grid-area: 1 / 1;
+}
+.smallRing .arcs {
+  width: 100%;
+  height: 100%;
+}
+.smallRing > svg:not(.arcs) {
+  background: none;
+}
+.waterLevel {
+  inset: 5% 0 0;
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(160deg, #cceffc 5%, #b2eced 62%, #b6d2ff);
+}
+.waterLevel svg {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  width: 200%;
+  height: 15px;
+  fill: #cceffc;
+}
+.waterLevel svg + svg {
+  fill: #6acfd8;
+  opacity: 0.27;
+}
+.water .goalCheck {
+  color: white;
+  padding: 2px;
+  background: #157566;
+  stroke-width: 3;
+  border-radius: 50%;
+}
+.water progress {
+  flex-shrink: 0;
+}
+.water progress::-webkit-progress-bar {
+  background-color: #ffffffc9;
+}
+.water progress::-webkit-progress-value {
+  background: #2282bd;
+}
+.water:has(progress[value='0']) .waterLevel,
+.water:not(:has(progress)) .waterLevel {
+  opacity: 0;
+}
+
+.scanBeam {
+  pointer-events: none;
+  position: absolute;
+  width: 75%;
+  height: 50%;
+  display: grid;
+  align-items: center;
+}
+.scanBeam::before {
+  content: '';
+  height: 2px;
+  border-radius: 5px;
+  background: #d3fff2;
+  box-shadow:
+    0 0 5px #43ffcb,
+    0 0 14px 3px #30d2b277;
+}
+.scanned {
+  position: relative;
+}
+.finished {
+  background: var(--mint);
+}
+.successBadge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 625;
+  font-size: 15px;
+}
+.successBadge > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: #171622;
+  border-radius: 50%;
+  color: white;
+}
+.successBadge i {
+  position: absolute;
+  width: 4px;
+  height: 8px;
+  pointer-events: none;
+}
+@media (max-width: 540px) {
+  .sheetHeader {
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    padding-top: 21px;
+  }
+  .sheetHeader:active {
+    cursor: grabbing;
+  }
+  .sheetHeader::before {
+    content: '';
+    position: absolute;
+    top: 9px;
+    left: calc(50% - 20px);
+    height: 4px;
+    width: 40px;
+    border-radius: 5px;
+    background: #d7d9e7;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --settle: cubic-bezier(0.19, 0.89, 0.28, 1);
+    --spring: cubic-bezier(0.21, 1.48, 0.44, 1);
+  }
+  button,
+  .dayChoice,
+  .fileButton {
+    transition:
+      scale 220ms var(--spring),
+      filter 140ms,
+      color 140ms,
+      background-color 155ms;
+  }
+  button:enabled:active,
+  .dayChoice:active,
+  .fileButton:active {
+    scale: 0.966;
+    transition-duration: 65ms;
+  }
+  .tabIndicator {
+    transition:
+      transform 280ms var(--settle),
+      width 240ms var(--settle);
+  }
+  nav .current svg,
+  .goalCheck,
+  .successBadge > span {
+    animation: pop 285ms var(--spring);
+  }
+  main > .narrow,
+  .loginCard,
+  .pageTitle,
+  .hero,
+  .hero h2,
+  .calendar,
+  .todayPanel > *,
+  .plans,
+  .weight,
+  .recap,
+  .recap ~ .panel,
+  .toast {
+    animation: arrive 230ms var(--settle) backwards;
+  }
+  .hero,
+  .calendar,
+  .recap {
+    animation-delay: 30ms;
+  }
+  .todayPanel > .row:first-child {
+    animation-delay: 50ms;
+  }
+  .nutritionCard,
+  .recap + .panel {
+    animation-delay: 75ms;
+  }
+  .todayGrid,
+  .plans {
+    animation-delay: 105ms;
+  }
+  .secondaryStats,
+  .weight,
+  .recap ~ .panel:last-child {
+    animation-delay: 130ms;
+  }
+  .hero .art {
+    animation: floatWeight 4.8s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .stepBars div {
+    transform-origin: center bottom;
+    animation: growBar 350ms var(--settle) backwards;
+    transition: height 280ms var(--settle);
+  }
+  .waterLevel {
+    transition:
+      transform 480ms cubic-bezier(0.2, 0.8, 0.28, 1.08),
+      opacity 260ms;
+  }
+  .waterLevel svg {
+    animation: ripple 5s linear infinite;
+  }
+  .waterLevel svg + svg {
+    animation: ripple 3.8s linear infinite reverse;
+  }
+  .water progress::-webkit-progress-value {
+    transition: width 350ms var(--settle);
+  }
+  .arcs circle[stroke-dasharray] {
+    animation: drawRing 420ms var(--settle) backwards;
+    transition:
+      stroke-dasharray 320ms var(--settle),
+      stroke-dashoffset 320ms var(--settle);
+  }
+  .mark .selected svg path,
+  .goalCheck path,
+  .successBadge svg path {
+    stroke-dasharray: 30;
+    animation: checkStroke 210ms ease-out;
+  }
+  .mark .selected svg {
+    animation: pop 215ms var(--spring);
+  }
+  .figures [data-zone] > path:first-child {
+    transition:
+      stroke 180ms,
+      stroke-width 180ms,
+      fill 220ms;
+  }
+  .figures :is([data-role='primary'], [data-role='secondary']) > path:first-child {
+    animation: muscle 420ms 135ms ease-out backwards;
+  }
+  .successBadge i::before {
+    content: '';
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: #6246de;
+    animation: celebrate 590ms 90ms ease-out both;
+  }
+  .successBadge i:nth-child(2n)::before {
+    background: #149b88;
+    animation-delay: 130ms;
+  }
+  .successBadge i:nth-child(3n)::before {
+    background: #e39331;
+  }
+  .scanBeam {
+    animation: scan 1.65s ease-in-out infinite alternate;
+  }
+  .scanned::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 18px;
+    pointer-events: none;
+    background: #53f2bb45;
+    animation: readCode 290ms ease-out forwards;
+  }
+  dialog[open] {
+    animation: openSheet 210ms var(--settle);
+    transition: transform 210ms var(--settle);
+  }
+  dialog[data-dragging],
+  dialog[data-closing] {
+    animation: none;
+    transition: none;
+  }
+  dialog[open]::backdrop {
+    animation: shade 180ms ease-out;
+  }
+  dialog[data-closing]::backdrop {
+    animation: shade 160ms ease-in reverse forwards;
+  }
+  @media (max-width: 540px) {
+    dialog[open] {
+      --lift: 100%;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .dayChoice,
+  .fileButton,
+  .spin,
+  .sync {
+    animation: none;
+    transition: none;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 9px;
+  }
+}
+@keyframes pop {
+  from {
+    scale: 0.74;
+  }
+}
+@keyframes floatWeight {
+  0%,
+  100% {
+    transform: translateY(1px) rotate(-0.5deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1deg);
+  }
+}
+@keyframes ripple {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes growBar {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes drawRing {
+  from {
+    stroke-dasharray: 0 100;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes checkStroke {
+  from {
+    stroke-dashoffset: 30;
+  }
+}
+@keyframes muscle {
+  from {
+    fill: #c6cada;
+  }
+}
+@keyframes celebrate {
+  from {
+    transform: translateY(-13px) scale(0.5);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-39px) scale(0.6) rotate(140deg);
+    opacity: 0;
+  }
+}
+@keyframes scan {
+  from {
+    transform: translateY(-50%);
+  }
+  to {
+    transform: translateY(50%);
+  }
+}
+@keyframes readCode {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes shade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes openSheet {
+  from {
+    transform: translateY(var(--lift, 18px));
+    opacity: 0.35;
+  }
+}

@@ -1,0 +1,8 @@
+[Unit]
+Description=Forma update-menu
+[Service]
+Type=oneshot
+WorkingDirectory=%h/fitness_app
+EnvironmentFile=%h/.config/forma/ops.env
+UMask=0077
+ExecStart=/usr/bin/bash scripts/update-menu.sh production

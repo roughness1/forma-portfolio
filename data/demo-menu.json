@@ -1,0 +1,73 @@
+{
+  "city": "Демо",
+  "cityId": 0,
+  "source": "",
+  "breakfastSource": "",
+  "updated": "",
+  "categories": ["Сэндвичи", "Гарниры", "Комбо", "Десерты"],
+  "productCount": 4,
+  "offerCount": 5,
+  "coverage": { "onlyInSitemap": [], "onlyInMenu": [] },
+  "groups": [
+    {
+      "id": "demo-sandwich",
+      "name": "Сэндвич «Луна»",
+      "categories": ["Сэндвичи"],
+      "combo": false,
+      "sizes": [
+        {
+          "id": "demo-luna",
+          "name": "Сэндвич «Луна»",
+          "size": "Стандартный",
+          "grams": 200,
+          "kcal": 460,
+          "p": 24,
+          "f": 20,
+          "c": 46
+        }
+      ]
+    },
+    {
+      "id": "demo-wedges",
+      "name": "Дольки «Луч»",
+      "categories": ["Гарниры"],
+      "combo": false,
+      "sizes": [
+        {
+          "id": "demo-small",
+          "name": "Дольки «Луч», маленькие",
+          "size": "Маленький",
+          "grams": 90,
+          "kcal": 180,
+          "p": 3,
+          "f": 8,
+          "c": 24
+        },
+        {
+          "id": "demo-medium",
+          "name": "Дольки «Луч», средние",
+          "size": "Средний",
+          "grams": 150,
+          "kcal": 300,
+          "p": 5,
+          "f": 13,
+          "c": 40
+        }
+      ]
+    },
+    {
+      "id": "demo-set",
+      "name": "Комбо «Орбита»",
+      "categories": ["Комбо"],
+      "combo": true,
+      "sizes": [{ "id": "demo-orbit", "name": "Комбо «Орбита»", "size": "Стандартный" }]
+    },
+    {
+      "id": "demo-sweet",
+      "name": "Десерт «Облако»",
+      "categories": ["Десерты"],
+      "combo": false,
+      "sizes": [{ "id": "demo-cloud", "name": "Десерт «Облако»", "size": "Стандартный", "grams": 80 }]
+    }
+  ]
+}

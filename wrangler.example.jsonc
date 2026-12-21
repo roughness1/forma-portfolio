@@ -1,0 +1,10 @@
+{
+  "name": "forma-diary",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-03-01",
+  "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "forma", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir":"migrations" }
+  ],
+  "vars": { "CLOSED":"1", "APP_URL":"https://example.com", "BOT_NAME":"replace_me_bot", "OIDC_CLIENT_ID":"", "OFF_CONTACT":"" }
+}

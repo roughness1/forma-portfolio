@@ -1,0 +1,8 @@
+[Unit]
+Description=Forma backup
+[Service]
+Type=oneshot
+WorkingDirectory=%h/fitness_app
+EnvironmentFile=%h/.config/forma/ops.env
+UMask=0077
+ExecStart=/usr/bin/bash scripts/backup.sh production
