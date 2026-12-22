@@ -4,6 +4,7 @@ import {
   Search,
   Check,
   Share2,
+  Trash2,
   Pencil,
   ChevronRight,
   BookOpen,
@@ -21,7 +22,19 @@ import {
   type Muscle,
 } from './model'
 import { useDiary, send, toast, request } from './store'
-import { Back, Sheet, Order, reorder, target, useLibrary, groups, Info, exercises, qty } from './ui'
+import {
+  Back,
+  Sheet,
+  Order,
+  reorder,
+  target,
+  useLibrary,
+  groups,
+  Info,
+  exercises,
+  qty,
+  type Go,
+} from './ui'
 
 function ExerciseForm({
   original,
@@ -482,12 +495,15 @@ function Editor({ initial, close }: { initial: Program; close: () => void }) {
     </div>
   )
 }
-export function Programs() {
+export function Programs({ go }: { go: Go }) {
   const { data, pending } = useDiary(),
     [editing, edit] = useState<Program>(),
+    [deleting, confirmDelete] = useState<string>(),
     [catalog, open] = useState(false),
     [share, link] = useState('')
-  const { programs, active } = data.state
+  const { programs, active, session } = data.state
+  const selected = programs.find((p) => p.id === deleting)
+  const blocked = selected && session?.program === selected.id
   if (editing) return <Editor initial={editing} close={() => edit(undefined)} />
   async function publish(id: string) {
     try {
@@ -499,6 +515,7 @@ export function Programs() {
   return (
     <div className="narrow stack">
       <h1>Программы</h1>
+      {!programs.length && <p>Пока нет программ. Создайте программу, чтобы начать тренировку.</p>}
       <div className="grid2">
         <button
           className="primary"
@@ -536,7 +553,7 @@ export function Programs() {
             <small>
               {qty(p.days.length, 'день', 'дня', 'дней')} · {p.days.map((d) => d.name).join(' / ')}
             </small>
-            <div className="grid2">
+            <div className="programActions">
               <button onClick={() => edit(p)}>
                 <Pencil />
                 Изменить
@@ -545,9 +562,47 @@ export function Programs() {
                 <Share2 />
                 Поделиться
               </button>
+              <button
+                className="danger icon"
+                aria-label={'Удалить программу · ' + p.name}
+                onClick={() => confirmDelete(p.id)}
+              >
+                <Trash2 />
+              </button>
             </div>
           </div>
         ))}
+      {selected && (
+        <Sheet
+          title={blocked ? 'Сначала завершите тренировку' : 'Удалить программу?'}
+          close={() => confirmDelete(undefined)}
+        >
+          <div className="stack">
+            <b>{selected.name}</b>
+            <p>
+              {blocked
+                ? 'По этой программе идёт тренировка. Завершите её, чтобы удалить программу.'
+                : 'Программа исчезнет из списка. Завершённые тренировки останутся в истории.'}
+            </p>
+            <button onClick={() => confirmDelete(undefined)}>Отмена</button>
+            {blocked ? (
+              <button className="primary" onClick={() => go('workout')}>
+                Открыть тренировку
+              </button>
+            ) : (
+              <button
+                className="deleteConfirm"
+                onClick={() => {
+                  if (send({ type: 'deleteProgram', id: selected.id })) confirmDelete(undefined)
+                }}
+              >
+                <Trash2 />
+                Удалить
+              </button>
+            )}
+          </div>
+        </Sheet>
+      )}
       {catalog && <Picker close={() => open(false)} />}
       {share && (
         <Sheet title="Ссылка на копию" close={() => link('')}>

@@ -44,9 +44,9 @@ export function Home({ go }: { go: Go }) {
     date = chosenDate || today,
     [detail, show] = useState<Plan>()
   const w = s.session,
-    p = s.programs.find((i) => i.id === s.active)!,
-    day = p.days.find((d) => d.id === (selected || s.next[p.id])) || p.days[0]
-  const plans = w ? w.items.filter((i) => !i.retired).map((i) => i.plan) : day.plans
+    p = s.programs.find((i) => i.id === (w?.program ?? s.active)),
+    day = p?.days.find((d) => d.id === (selected || s.next[p.id])) || p?.days[0]
+  const plans = w ? w.items.filter((i) => !i.retired).map((i) => i.plan) : (day?.plans ?? [])
   const a = data.activity.find((v) => v.day === date)
   const logs = history.filter((h) => h.date === date)
   const monday = shift(date, -((new Date(date + 'T12:00:00').getDay() + 6) % 7))
@@ -64,7 +64,7 @@ export function Home({ go }: { go: Go }) {
     if (needsHistory) void moreHistory(date).catch(() => toast('Не удалось загрузить историю'))
   }, [date, needsHistory])
   function start() {
-    if (w || send({ type: 'start', day: day.id, session: crypto.randomUUID() })) go('workout')
+    if (w || (day && send({ type: 'start', day: day.id, session: crypto.randomUUID() }))) go('workout')
   }
   return (
     <>
@@ -82,44 +82,64 @@ export function Home({ go }: { go: Go }) {
       <div className="dashboard">
         <section className="hero">
           <HeroArt />
-          <div className="heroText">
-            <button className="plain programName" onClick={() => go('programs')}>
-              <span>{w?.programName || p.name}</span>
-              <ChevronRight />
-            </button>
-            <h2 key={day.id}>{w?.name || day.name}</h2>
-            <span>
-              {w ? (
-                <>
-                  <Timer s={w} /> · {setStats(setCount(w), partialCount(w))}
-                </>
-              ) : (
-                <>
-                  {exercises(plans.length)} · {sets(plans.reduce((n, x) => n + x.count, 0))}
-                </>
-              )}
-            </span>
-          </div>
-          <div className="heroBottom">
-            <button className="primary big" onClick={start}>
-              <Play fill="currentColor" />
-              {w ? 'Продолжить тренировку' : 'Начать тренировку'}
-            </button>
-            {!w && p.days.length > 1 && (
-              <label className="dayChoice">
-                <span>Другой день</span>
-                <ChevronDown />
-                <select aria-label="Другой день" value={day.id} onChange={(e) => select(e.target.value)}>
-                  {p.days.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                      {s.next[p.id] === d.id ? ' · по плану' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
+          {p && day ? (
+            <>
+              <div className="heroText">
+                <button className="plain programName" onClick={() => go('programs')}>
+                  <span>{w?.programName || p.name}</span>
+                  <ChevronRight />
+                </button>
+                <h2 key={day.id}>{w?.name || day.name}</h2>
+                <span>
+                  {w ? (
+                    <>
+                      <Timer s={w} /> · {setStats(setCount(w), partialCount(w))}
+                    </>
+                  ) : (
+                    <>
+                      {exercises(plans.length)} · {sets(plans.reduce((n, x) => n + x.count, 0))}
+                    </>
+                  )}
+                </span>
+              </div>
+              <div className="heroBottom">
+                <button className="primary big" onClick={start}>
+                  <Play fill="currentColor" />
+                  {w ? 'Продолжить тренировку' : 'Начать тренировку'}
+                </button>
+                {!w && p.days.length > 1 && (
+                  <label className="dayChoice">
+                    <span>Другой день</span>
+                    <ChevronDown />
+                    <select
+                      aria-label="Другой день"
+                      value={day.id}
+                      onChange={(e) => select(e.target.value)}
+                    >
+                      {p.days.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                          {s.next[p.id] === d.id ? ' · по плану' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="heroText">
+                <h3>Создайте программу</h3>
+                <span>Выберите упражнения и распределите их по дням.</span>
+              </div>
+              <div className="heroBottom">
+                <button className="primary big" onClick={() => go('programs')}>
+                  <Dumbbell />К программам
+                </button>
+              </div>
+            </>
+          )}
         </section>
         <aside className="side">
           <section className="panel calendar">
@@ -291,27 +311,29 @@ export function Home({ go }: { go: Go }) {
             {s.kg ? <ChevronRight /> : <Plus />}
           </button>
         </aside>
-        <section className="panel plans">
-          <div className="row">
-            <h2>{w ? 'Текущая тренировка' : 'План тренировки'}</h2>
-            <button className="link" onClick={() => go(w ? 'workout' : 'programs')}>
-              {w ? 'Открыть' : 'Изменить'}
-              <ChevronRight />
-            </button>
-          </div>
-          {plans.map((x, i) => (
-            <button className="line planRow" key={i} onClick={() => show(x)}>
-              <span className="ordinal">{i + 1}</span>
-              <span>
-                {get(x.ex).name}
-                <small>{groups(get(x.ex))}</small>
-              </span>
-              <b>{target(x)}</b>
-              <ChevronRight />
-            </button>
-          ))}
-          {!plans.length && <p>Добавьте упражнения в программу или во время тренировки.</p>}
-        </section>
+        {p && (
+          <section className="panel plans">
+            <div className="row">
+              <h2>{w ? 'Текущая тренировка' : 'План тренировки'}</h2>
+              <button className="link" onClick={() => go(w ? 'workout' : 'programs')}>
+                {w ? 'Открыть' : 'Изменить'}
+                <ChevronRight />
+              </button>
+            </div>
+            {plans.map((x, i) => (
+              <button className="line planRow" key={i} onClick={() => show(x)}>
+                <span className="ordinal">{i + 1}</span>
+                <span>
+                  {get(x.ex).name}
+                  <small>{groups(get(x.ex))}</small>
+                </span>
+                <b>{target(x)}</b>
+                <ChevronRight />
+              </button>
+            ))}
+            {!plans.length && <p>Добавьте упражнения в программу или во время тренировки.</p>}
+          </section>
+        )}
       </div>
       {detail && (
         <Sheet title="План упражнения" close={() => show(undefined)}>

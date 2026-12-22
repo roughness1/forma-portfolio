@@ -242,7 +242,7 @@ export type State = {
   favourites?: string[]
   bundles?: z.infer<typeof bundleSchema>[]
   programs: Program[]
-  active: string
+  active: string | null
   next: Record<string, string>
   custom: Exercise[]
   kg?: number
@@ -301,6 +301,7 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('profile'), kg: z.number().positive().max(999).optional(), zone }),
   z.object({ type: z.literal('exercise'), exercise: exerciseSchema }),
   z.object({ type: z.literal('program'), program: programSchema }),
+  z.object({ type: z.literal('deleteProgram'), id }),
   z.object({ type: z.literal('activate'), id }),
   z.object({ type: z.literal('copy'), code: uuid }),
   z.object({ type: z.literal('product'), product: productSchema }),
@@ -555,6 +556,7 @@ export function apply(
           }
       }
       s.programs.push(p)
+      s.active ??= p.id
       s.next[p.id] = p.days[0].id
       break
     }
@@ -565,7 +567,17 @@ export function apply(
       const idx = s.programs.findIndex((v) => v.id === p.id)
       if (idx < 0) s.programs.push(p)
       else s.programs[idx] = p
+      s.active ??= p.id
       if (!p.days.some((d) => d.id === s.next[p.id])) s.next[p.id] = p.days[0].id
+      break
+    }
+    case 'deleteProgram': {
+      const index = s.programs.findIndex((p) => p.id === c.id)
+      ensure(index >= 0, 'Программа не найдена')
+      ensure(s.session?.program !== c.id, 'Сначала завершите тренировку по этой программе')
+      s.programs.splice(index, 1)
+      delete s.next[c.id]
+      if (s.active === c.id) s.active = s.programs[0]?.id ?? null
       break
     }
     case 'activate':

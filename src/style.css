@@ -269,11 +269,12 @@ nav button {
 }
 .profile {
   justify-self: end;
-  width: 45px;
+  width: 44px;
+  min-height: 44px;
   padding: 0;
   border-radius: 50%;
-  background: #efecff;
-  border-color: #e5e6f1;
+  border: 0;
+  background: transparent;
 }
 .profile svg {
   width: 23px;
@@ -786,10 +787,6 @@ dialog .box {
   .brand img {
     width: 35px;
   }
-  .profile {
-    width: 41px;
-    min-height: 41px;
-  }
   nav {
     position: fixed;
     z-index: 5;
@@ -1301,18 +1298,8 @@ body {
 .top {
   border: 0;
 }
-.profile {
-  width: auto;
-  max-width: 45vw;
-  font-size: 14px;
-  background: none;
-  border: 0;
-  gap: 10px;
-}
-.profile span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.profile.current {
+  background: transparent;
 }
 .profile b {
   display: grid;
@@ -1767,9 +1754,6 @@ dialog :is(label, input, select, textarea) {
 .amount .metricNumber small {
   margin-left: 4px;
 }
-.profile span {
-  max-width: 28vw;
-}
 .hero .programName {
   min-height: 44px;
   margin: -9px 0;
@@ -1800,7 +1784,23 @@ input[type='date'] {
 .workoutDuration {
   white-space: nowrap;
 }
-.historyRow > .icon {
+.programActions {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 44px;
+  gap: 8px;
+}
+.programActions button {
+  padding: 8px 4px;
+  gap: 5px;
+  font-size: 14px;
+}
+@media (max-width: 370px) {
+  .programActions button:not(.icon) svg {
+    display: none;
+  }
+}
+.historyRow > .icon,
+.programActions > .icon {
   width: 44px;
   min-height: 44px;
   background: #fff1f0;

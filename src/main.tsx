@@ -113,7 +113,6 @@ function App() {
             aria-label="Профиль"
             onClick={() => go('profile')}
           >
-            <span>{data.user || 'Профиль'}</span>
             <b>{data.user?.trim()?.[0] || <UserRound />}</b>
           </button>
         </header>
@@ -135,7 +134,7 @@ function App() {
         {page === 'home' ? (
           <Home go={go} />
         ) : page === 'programs' ? (
-          <Programs />
+          <Programs go={go} />
         ) : page === 'workout' ? (
           data.state.session ? (
             <Workout go={go} />

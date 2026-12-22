@@ -687,3 +687,45 @@ test('Этикетки на двух языках, десятичные дроб
   assert.deepEqual(readLabel('per 100 g Protein 12.5 g fat 8g 123 kJ').values, { p: 12.5, f: 8 })
   assert.deepEqual(readLabel('Углеводы / г').values, {})
 })
+
+test('Удаление программы сохраняет историю, учитывает занятую программу и не затрагивает другого пользователя', async () => {
+  const { profile, tg, change, state, call } = fixture()
+  const owner = tg(61),
+    other = tg(62)
+  const starter = (await profile(61)).state.programs[0]
+  await profile(62)
+  let rev = 0
+  const send = async (command: Command) =>
+    assert.equal((await change(owner, rev++, command)).status, 200)
+  const second = { ...starter, id: uid(), name: 'Вторая программа' }
+  await send({ type: 'program', program: second })
+  const session = uid()
+  await send({ type: 'start', day: 'A', session })
+  await send({ type: 'mark', session, index: 0, set: 0, mark: { done: true, value: 10, weight: 47 } })
+  await send({ type: 'activate', id: second.id })
+  const remove = { type: 'deleteProgram' as const, id: starter.id }
+  assert.equal((await change(owner, rev, remove)).status, 422)
+  assert.equal((await state(owner)).state.session?.id, session)
+  assert.equal((await change(other, 0, { ...remove, id: second.id })).status, 422)
+  await send({ type: 'finish', session, discard: false })
+  const before = await state(owner)
+  await send({ ...remove, id: second.id })
+  const next = await state(owner)
+  assert.equal(next.state.active, starter.id)
+  assert.equal(next.state.next[starter.id], 'B')
+  assert.ok(!(second.id in next.state.next))
+  const { code } = (await (await call('share', owner, { id: starter.id })).json()) as { code: string }
+  await send(remove)
+  const empty = await state(owner)
+  assert.equal(empty.state.active, null)
+  assert.deepEqual(empty.state.programs, [])
+  assert.deepEqual(empty.state.next, {})
+  assert.deepEqual(empty.history, before.history)
+  assert.deepEqual(empty.hints, before.hints)
+  assert.equal((await state(other)).state.programs[0].id, starter.id)
+  assert.equal((await change(owner, rev, { type: 'start', session: uid(), day: 'A' })).status, 422)
+  await send({ type: 'copy', code })
+  const copy = (await state(owner)).state
+  assert.equal(copy.active, copy.programs[0].id)
+  assert.equal(copy.next[copy.programs[0].id], 'A')
+})

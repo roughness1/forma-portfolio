@@ -69,7 +69,6 @@ nav button,
   color: var(--muted);
 }
 .gods,
-.profile,
 .focusModes,
 .metricSwitch {
   background: var(--tint);

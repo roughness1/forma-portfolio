@@ -151,6 +151,7 @@ function label(t: string) {
         deleteWorkout: 'удаление тренировки',
         pause: 'таймер',
         program: 'программа',
+        deleteProgram: 'удаление программы',
         activate: 'программа',
         exercise: 'упражнение',
         finish: 'итог',
